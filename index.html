@@ -74,7 +74,7 @@ details ol{margin:8px 0 0 18px;padding:0;color:#c9ccd2;font-size:13px} details l
 #msg{min-height:18px;font-size:12.5px;color:var(--acc2);margin-top:6px}
 .hidden{display:none!important}
 select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
-.note{background:#1d1b16;border:1px solid #3a3322;color:#d8c9a2;border-radius:8px;padding:8px 10px;font-size:12.5px}
+.note{overflow-wrap:anywhere;background:#1d1b16;border:1px solid #3a3322;color:#d8c9a2;border-radius:8px;padding:8px 10px;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -507,7 +507,7 @@ async function loadFile2(file){
     v.onloadedmetadata=()=>{ v.play().then(()=>{ v.pause(); fin(true); }).catch(()=>fin(true)); };
     v.onerror=()=>fin(false); setTimeout(()=>fin(v.readyState>=1),20000); });
   if(!ok||!v.videoWidth){ const code=v.error?v.error.code:'–'; $('srcInfo').textContent=''; v.remove();
-    status('Der Browser kann diesen Clip nicht abspielen (Fehlercode '+code+', Typ „'+(file.type||'unbekannt')+'“, '+(file.size/1e6).toFixed(0)+' MB). Das passiert bei A6700-Clips (H.265 10-bit 4:2:2) vor allem in Chrome. Lösung: Frames mit ffmpeg herausziehen und alle PNGs hier hineinziehen:  ffmpeg -i CLIP.MP4 -vf "fps=1/4,scale=1280:-1:in_color_matrix=bt709:in_range=limited:out_range=full" frame_%03d.png  (Terminal, brew install ffmpeg). Alternativ Safari probieren.',true); return; }
+    status('Der Browser kann diesen Clip nicht abspielen (Fehlercode '+code+(code==='–'?' = keine Antwort, Format wird auf diesem Gerät nicht unterstützt':'')+', Typ „'+(file.type||'unbekannt')+'“, '+(file.size/1e6).toFixed(0)+' MB). Das passiert bei A6700-Clips (H.265 10-bit 4:2:2) vor allem in Chrome. Lösung: Frames mit ffmpeg herausziehen und alle PNGs hier hineinziehen:  ffmpeg -i CLIP.MP4 -vf "fps=1/4,scale=1280:-1:in_color_matrix=bt709:in_range=limited:out_range=full" frame_%03d.png  (Terminal, brew install ffmpeg). Alternativ Safari probieren.',true); return; }
   video=v; isVideo=true; $('levels').value='video';
   const h=Math.round(PW*v.videoHeight/v.videoWidth); setSize(PW,h);
   $('scrubRow').style.display=''; $('scrub').value=0;
