@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S-Log3 Look-Finder für die Sony A6700</title>
+<meta name="claude:search" content="Browser-Tool für Videografen: ein S-Log3/S-Gamut3.Cine-Clip wird geladen, analysiert (Belichtung, Weißabgleich, Kontrast, Farbanteile) und passende Looks werden vorgeschlagen. Man sieht eine Live-Vorschau mit Vorher/Nachher, justiert Regler und exportiert eine .cube-LUT für DaVinci Resolve, Final Cut oder Premiere. Dunkles, filmisches Colorist-Interface, ähnlich einem LUT-Generator.">
+<style>
+:root{
+  --bg:#101113; --panel:#18191c; --panel2:#1f2125; --line:#2c2f35; --txt:#e8e9ec; --mut:#9096a0;
+  --acc:#e8a33d; --acc2:#f3c27a; --ok:#6fcf97; --warn:#eb8a5a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{padding:18px 24px 6px;display:flex;flex-wrap:wrap;gap:12px;align-items:baseline}
+h1{font-size:20px;margin:0;font-weight:650;letter-spacing:.2px}
+h1 span{color:var(--acc)}
+.sub{color:var(--mut);font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:16px;padding:12px 24px 40px;max-width:1500px;margin:0 auto}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{margin:0 0 10px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut);font-weight:600}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:34px 16px;text-align:center;color:var(--mut);cursor:pointer;transition:.15s}
+#drop.over,#drop:hover{border-color:var(--acc);color:var(--txt);background:#1b1a17}
+#drop b{color:var(--txt)}
+.btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+.btn:hover{border-color:#464b54}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#1a1405;font-weight:650}
+.btn.pri:hover{background:var(--acc2)}
+.btn.sel{border-color:var(--acc);color:var(--acc2)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#stage{position:relative;background:#000;border-radius:8px;overflow:hidden;line-height:0}
+#stage canvas{width:100%;height:auto;display:block}
+#cG{position:absolute;inset:0}
+#splitLabel{position:absolute;top:8px;left:10px;font-size:11px;line-height:1.2;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:5px;color:#ddd;pointer-events:none}
+#splitLabel2{position:absolute;top:8px;right:10px;font-size:11px;line-height:1.2;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:5px;color:#ddd;pointer-events:none}
+#splitLine{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);pointer-events:none}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.hint{color:var(--mut);font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.kpi{background:var(--panel2);border-radius:8px;padding:9px 10px}
+.kpi .l{font-size:11px;color:var(--mut)}
+.kpi .v{font-size:17px;font-weight:600}
+.kpi .d{font-size:11.5px;color:var(--mut);margin-top:2px}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;background:#26282d;color:#cfd2d8;font-size:12px;margin:2px 4px 2px 0}
+.good{color:var(--ok)} .bad{color:var(--warn)}
+#hist{width:100%;height:110px;background:var(--panel2);border-radius:8px;display:block}
+.recs{display:flex;flex-direction:column;gap:8px}
+.rec{display:grid;grid-template-columns:96px 1fr;gap:10px;background:var(--panel2);border:1px solid transparent;border-radius:10px;padding:8px;cursor:pointer;align-items:center}
+.rec:hover{border-color:#3b3f47}
+.rec.sel{border-color:var(--acc)}
+.rec canvas{width:96px;height:54px;border-radius:5px;display:block;background:#000}
+.rec .n{font-weight:620;display:flex;justify-content:space-between;gap:8px}
+.rec .n em{font-style:normal;color:var(--acc2);font-variant-numeric:tabular-nums}
+.rec .w{font-size:12px;color:var(--mut)}
+.bar{height:3px;background:#2a2d33;border-radius:3px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.chip{background:var(--panel2);border:1px solid transparent;border-radius:8px;padding:5px;cursor:pointer;font-size:11.5px;text-align:center}
+.chip canvas{width:100%;height:auto;aspect-ratio:16/9;border-radius:4px;display:block;background:#000;margin-bottom:3px}
+.chip.sel{border-color:var(--acc)}
+.sl{display:grid;grid-template-columns:96px 1fr 52px;gap:8px;align-items:center;margin:5px 0}
+.sl label{font-size:12.5px;color:#c9ccd2}
+.sl output{font-variant-numeric:tabular-nums;text-align:right;font-size:12px;color:var(--mut)}
+.opt{display:flex;gap:8px;align-items:flex-start;margin:7px 0;font-size:13px}
+.opt input{margin-top:3px;accent-color:var(--acc)}
+.opt small{display:block;color:var(--mut);font-size:11.5px}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+pre{background:#0c0d0f;border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-all;margin:6px 0;color:#cfd4dc}
+details{margin-top:8px} summary{cursor:pointer;color:var(--acc2)}
+details ol{margin:8px 0 0 18px;padding:0;color:#c9ccd2;font-size:13px} details li{margin:4px 0}
+#msg{min-height:18px;font-size:12.5px;color:var(--acc2);margin-top:6px}
+.hidden{display:none!important}
+select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
+.note{background:#1d1b16;border:1px solid #3a3322;color:#d8c9a2;border-radius:8px;padding:8px 10px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>S-Log3 <span>Look-Finder</span></h1>
+  <div class="sub">Sony A6700 · S-Log3 / S-Gamut3.Cine · Analyse → Look-Vorschlag → LUT</div>
+</header>
+
+<main>
+<div class="col">
+  <section class="card" id="loadCard">
+    <h2>1 · Clip laden</h2>
+    <div id="drop">
+      <b>Video hier hineinziehen</b> oder klicken (MP4/MOV, S-Log3/S-Gamut3.Cine)<br>
+      <span class="hint">Das Video bleibt lokal in deinem Browser. Auch ein exportiertes Standbild (PNG/JPG, unbearbeitet) geht.</span>
+    </div>
+    <input id="file" type="file" accept="video/*,image/*" class="hidden">
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="demoBtn">Demo-Szene (synthetisches S-Log3) laden</button>
+      <span class="hint" id="srcInfo"></span>
+    </div>
+    <div class="note" style="margin-top:10px">
+      Tipp Mac: <b>Safari</b> spielt A6700-Clips (H.265 10-bit 4:2:2) am zuverlässigsten ab. Läuft ein Clip in Chrome nicht, nimm Safari – oder lade ein Standbild.
+    </div>
+  </section>
+
+  <section class="card" id="viewCard" style="display:none">
+    <h2>2 · Vorschau</h2>
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn sel" data-view="after">Nachher</button>
+      <button class="btn" data-view="split">Split</button>
+      <button class="btn" data-view="before">Vorher (S-Log3 flach)</button>
+      <span style="flex:1"></span>
+      <label class="hint">Eingangspegel
+        <select id="levels">
+          <option value="video">Video-Level (A6700-Standard)</option>
+          <option value="full">Full-Level (Standbild-Export)</option>
+        </select>
+      </label>
+    </div>
+    <div id="stage">
+      <canvas id="cO"></canvas><canvas id="cG"></canvas>
+      <div id="splitLine" class="hidden"></div>
+      <div id="splitLabel" class="hidden">Vorher</div><div id="splitLabel2" class="hidden"></div>
+    </div>
+    <input type="range" id="splitPos" min="0" max="100" value="50" class="hidden" style="margin-top:6px">
+    <div id="scrubRow" style="margin-top:8px">
+      <input type="range" id="scrub" min="0" max="1000" value="0">
+      <div class="hint" id="scrubInfo"></div>
+    </div>
+  </section>
+
+  <section class="card" id="anaCard" style="display:none">
+    <h2>3 · Analyse</h2>
+    <div class="hint" id="anaProgress"></div>
+    <div id="anaBody">
+      <div class="kpis" id="kpis"></div>
+      <div style="margin:10px 0 4px" id="tags"></div>
+      <canvas id="hist" width="900" height="220"></canvas>
+      <div class="hint" style="margin-top:4px">Histogramm: grau = Original (S-Log3-Codewerte, Markierung = 18 % Mittelgrau bei 41 %) · orange = nach Grading</div>
+    </div>
+  </section>
+</div>
+
+<div class="col" id="rightCol" style="display:none">
+  <section class="card">
+    <h2>Empfohlene Looks</h2>
+    <div class="recs" id="recs"></div>
+  </section>
+
+  <section class="card">
+    <h2>Alle Looks</h2>
+    <div class="grid2" id="allLooks"></div>
+    <div id="lookDesc" class="hint" style="margin-top:8px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Feinjustierung</h2>
+    <div class="sl"><label>Look-Stärke</label><input type="range" id="sK" min="0" max="1.2" step="0.01" value="1"><output></output></div>
+    <div class="sl"><label>Belichtung</label><input type="range" id="sEv" min="-2.5" max="2.5" step="0.05" value="0"><output></output></div>
+    <div class="sl"><label>Temperatur</label><input type="range" id="sT" min="-1" max="1" step="0.01" value="0"><output></output></div>
+    <div class="sl"><label>Tint</label><input type="range" id="sTn" min="-1" max="1" step="0.01" value="0"><output></output></div>
+    <div class="sl"><label>Kontrast</label><input type="range" id="sC" min="0.6" max="1.6" step="0.01" value="1"><output></output></div>
+    <div class="sl"><label>Sättigung</label><input type="range" id="sS" min="0" max="1.8" step="0.01" value="1"><output></output></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="autoBtn">Auto-Korrektur aus Analyse</button>
+      <button class="btn" id="resetBtn">Zurücksetzen</button>
+    </div>
+    <div class="hint" id="autoInfo" style="margin-top:6px"></div>
+  </section>
+
+  <section class="card">
+    <h2>4 · Umsetzen</h2>
+    <div class="opt"><input type="radio" name="mode" value="full" id="mFull" checked>
+      <label for="mFull"><b>Komplett-LUT</b> (S-Log3/S-Gamut3.Cine → Rec.709 inkl. Look)
+      <small>Ein Schritt: LUT direkt auf den Clip legen. Empfohlen ohne Color Management.</small></label></div>
+    <div class="opt"><input type="radio" name="mode" value="look" id="mLook">
+      <label for="mLook"><b>Nur Look</b> (Rec.709 → Rec.709)
+      <small>Wenn du den Clip vorher selbst per Color Space Transform / Camera-LUT nach Rec.709 bringst.</small></label></div>
+    <div class="row" style="margin:8px 0">
+      <label class="hint">Größe <select id="lutSize"><option value="33">33³ (Standard)</option><option value="65">65³ (präziser)</option></select></label>
+      <button class="btn pri" id="dlBtn">LUT als .cube speichern</button>
+      <button class="btn" id="cpBtn">.cube kopieren</button>
+    </div>
+    <div id="msg"></div>
+    <details>
+      <summary>DaVinci Resolve – so geht's</summary>
+      <ol>
+        <li>.cube-Datei in <code>~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT</code> legen (Resolve: Rechtsklick in LUT-Liste → „Refresh“) – oder per Rechtsklick auf den Node → <i>LUT</i> → Datei wählen.</li>
+        <li>Clip-Attribute: Data Levels auf <b>Video</b> (Auto reicht meist). Keine zusätzliche Input-Umwandlung für den Komplett-LUT.</li>
+        <li>Timeline in Rec.709 Gamma 2.4 (Standard). Danach ggf. Belichtung/Weißabgleich pro Clip per Offset feinjustieren.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Final Cut Pro / Premiere</summary>
+      <ol>
+        <li>FCP: Clip → Inspector → <i>Camera LUT</i> oder Effekt <i>Custom LUT</i> (Komplett-LUT).</li>
+        <li>Premiere: Lumetri → <i>Creative → Look → Durchsuchen…</i> bzw. <i>Basic Correction → Input LUT</i>.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Direkt rendern mit ffmpeg (Terminal, ohne Editor)</summary>
+      <div class="hint" style="margin-top:6px">Für den Komplett-LUT. <code>brew install ffmpeg</code>, LUT als <code>look.cube</code> speichern:</div>
+      <pre id="ffcmd"></pre>
+      <button class="btn" id="cpFf">Befehl kopieren</button>
+    </details>
+  </section>
+</div>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   Farbwissenschaft: S-Log3 / S-Gamut3.Cine  ->  Rec.709
+   ============================================================ */
+const M = [ 1.6269474099,-0.5401385680,-0.0868088419,
+           -0.1785155272, 1.4179409274,-0.2394254004,
+           -0.0444361150,-0.1959199662, 1.2403560812]; // S-Gamut3.Cine -> Rec.709 (linear)
+const MI = inv3(M);
+function inv3(m){
+  const [a,b,c,d,e,f,g,h,i]=m, A=e*i-f*h,B=-(d*i-f*g),C=d*h-e*g, det=a*A+b*B+c*C;
+  return [A/det,-(b*i-c*h)/det,(b*f-c*e)/det, B/det,(a*i-c*g)/det,-(a*f-c*d)/det, C/det,-(a*h-b*g)/det,(a*e-b*d)/det];
+}
+function slog3(x){ x*=1023; return x>=171.2102946929 ? Math.pow(10,(x-420)/261.5)*0.19-0.01 : (x-95)*0.01125/(171.2102946929-95); }
+function slog3inv(y){ return (y>=0.01125 ? 420+Math.log10((y+0.01)/0.19)*261.5 : y*(171.2102946929-95)/0.01125+95)/1023; }
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const GAM=1/2.4;
+function tone(x){ return x*(1+x/36)/(1+x); }    // sanfte Highlight-Rolloff, Mittelgrau 0.18 -> ~0.46 (Gamma 2.4)
+
+/* ---------- Looks ---------- */
+const NEUTRAL={c:1,p:.46,sat:1,sh:[0,0,0],hi:[0,0,0],lift:0,white:1,gm:1,mono:0};
+const LOOKS=[
+ {id:'natural',name:'Natürlich 709',desc:'Sauberer, neutraler Standard: korrekte Farben, leichter Kontrast. Guter Ausgangspunkt für alles.',
+  p:{c:1.12,p:.46,sat:1.0}},
+ {id:'kodak',name:'Warmer Film',desc:'Portra-artig: warme Hauttöne, weiche Highlights, leicht angehobene Schatten, dezente Körnung im Gefühl.',
+  p:{c:1.14,sat:1.05,sh:[-.006,.010,.010],hi:[.04,.014,-.03],lift:.025,white:.975}},
+ {id:'teal',name:'Teal & Orange',desc:'Kino-Blockbuster: Schatten Richtung Teal, Highlights/Haut orange. Trennt Gesichter vom Hintergrund.',
+  p:{c:1.22,sat:1.1,sh:[-.045,.004,.04],hi:[.055,.016,-.045],lift:.012}},
+ {id:'moody',name:'Moody Low-Key',desc:'Dunkel, kühle Schatten, hoher Kontrast – für Abend-, Innen- und Nachtszenen.',
+  p:{c:1.32,p:.38,sat:.88,sh:[-.02,0,.03],hi:[.012,.004,-.012],gm:1.1}},
+ {id:'matte',name:'Matte Fade',desc:'Helle, luftige Vlog-Optik: angehobene Schwärzen, gedämpfte Highlights, weiche Kontraste.',
+  p:{c:1.04,sat:.92,sh:[.012,.008,.025],hi:[.01,.004,-.008],lift:.075,white:.945,gm:.96}},
+ {id:'golden',name:'Golden Hour',desc:'Goldenes, warmes Licht, satte Orange/Gelbtöne – für Sonnenauf-/untergang und Gegenlicht.',
+  p:{c:1.14,sat:1.15,sh:[.022,.004,-.012],hi:[.075,.03,-.055],lift:.012}},
+ {id:'nordic',name:'Nordic Cool',desc:'Kühl, entsättigt, bläuliche Schatten – skandinavischer, nüchterner Look.',
+  p:{c:1.12,sat:.82,sh:[-.018,.006,.034],hi:[-.012,0,.022],lift:.02}},
+ {id:'vibrant',name:'Vibrant Travel',desc:'Knackig und satt: leuchtende Grüntöne und Blautöne, ideal für Landschaft & Reise bei Tageslicht.',
+  p:{c:1.2,sat:1.32,sh:[0,.004,.012],hi:[.012,.008,-.008]}},
+ {id:'muted',name:'Muted Doku',desc:'Zurückgenommene Farben, ruhiger Kontrast – dokumentarisch und glaubwürdig.',
+  p:{c:1.1,sat:.74,sh:[.004,.004,.006],lift:.02,white:.98}},
+ {id:'neon',name:'Neon Night',desc:'Nacht in der Stadt: tiefe Blauschatten, magenta Highlights, kräftige Lichtfarben.',
+  p:{c:1.28,p:.36,sat:1.22,sh:[-.03,-.02,.05],hi:[.045,-.02,.03],gm:1.08}},
+ {id:'noir',name:'Noir S/W',desc:'Kontrastreiches Schwarzweiß mit tiefen Schwärzen.',
+  p:{c:1.38,p:.44,sat:0,mono:1,lift:.01,white:.98}}
+];
+LOOKS.forEach(l=>{ l.p=Object.assign({},NEUTRAL,l.p); });
+
+/* ---------- Pipeline ---------- */
+const state={look:'natural',k:1,ev:0,t:0,tn:0,con:1,sat:1,auto:{ev:0,t:0,tn:0}};
+
+function lookParams(look,k,con,satMul){
+  const a=NEUTRAL,b=look.p, o={};
+  o.c=lerp(a.c,b.c,k)*con; o.p=lerp(a.p,b.p,k); o.sat=lerp(a.sat,b.sat,k)*satMul;
+  o.sh=b.sh.map(v=>v*k); o.hi=b.hi.map(v=>v*k);
+  o.lift=lerp(0,b.lift,k); o.white=lerp(1,b.white,k); o.gm=lerp(1,b.gm,k); o.mono=b.mono*Math.min(1,k);
+  return o;
+}
+function makeEnv(){
+  const look=LOOKS.find(l=>l.id===state.look);
+  const g=Math.pow(2,state.ev);
+  return {
+    gr:g*Math.pow(2,.3*state.t+.15*state.tn), gg:g, gb:g*Math.pow(2,-.3*state.t+.15*state.tn),
+    L:lookParams(look,state.k,state.con,state.sat)
+  };
+}
+function contr(v,c,p){ v=clamp(v); return v<p ? p*Math.pow(v/p,c) : 1-(1-p)*Math.pow((1-v)/(1-p),c); }
+function lookStage(r,g,b,L,o){
+  r=contr(r,L.c,L.p); g=contr(g,L.c,L.p); b=contr(b,L.c,L.p);
+  let Y=.2126*r+.7152*g+.0722*b;
+  const sw=(1-Y)*(1-Y), hw=Y*Y;
+  r+=L.sh[0]*sw+L.hi[0]*hw; g+=L.sh[1]*sw+L.hi[1]*hw; b+=L.sh[2]*sw+L.hi[2]*hw;
+  Y=.2126*r+.7152*g+.0722*b;
+  r=Y+(r-Y)*L.sat; g=Y+(g-Y)*L.sat; b=Y+(b-Y)*L.sat;
+  if(L.mono>0){ r=lerp(r,Y,L.mono); g=lerp(g,Y,L.mono); b=lerp(b,Y,L.mono); }
+  r=L.lift+clamp(r)*(L.white-L.lift); g=L.lift+clamp(g)*(L.white-L.lift); b=L.lift+clamp(b)*(L.white-L.lift);
+  if(L.gm!==1){ r=Math.pow(clamp(r),L.gm); g=Math.pow(clamp(g),L.gm); b=Math.pow(clamp(b),L.gm); }
+  o[0]=clamp(r); o[1]=clamp(g); o[2]=clamp(b);
+}
+// S-Log3-Code (0..1) -> Display (Rec.709 Gamma 2.4)
+function gradeFull(r,g,b,E,o){
+  const lr=slog3(r),lg=slog3(g),lb=slog3(b);
+  let R=Math.max(0,M[0]*lr+M[1]*lg+M[2]*lb)*E.gr, G=Math.max(0,M[3]*lr+M[4]*lg+M[5]*lb)*E.gg, B=Math.max(0,M[6]*lr+M[7]*lg+M[8]*lb)*E.gb;
+  lookStage(Math.pow(tone(R),GAM),Math.pow(tone(G),GAM),Math.pow(tone(B),GAM),E.L,o);
+}
+// Rec.709 Display -> Display (nur Look + Belichtung/WB als Gain im linearen Licht)
+function gradeLook(r,g,b,E,o){
+  const f=Math.pow;
+  lookStage(clamp(f(Math.max(0,r),2.4)*E.gr,0,1)**GAM, clamp(f(Math.max(0,g),2.4)*E.gg,0,1)**GAM, clamp(f(Math.max(0,b),2.4)*E.gb,0,1)**GAM, E.L,o);
+}
+function buildLUT(N,E,mode){
+  const d=new Float32Array(N*N*N*3), o=[0,0,0], fn=mode==='look'?gradeLook:gradeFull; let i=0;
+  for(let bi=0;bi<N;bi++)for(let gi=0;gi<N;gi++)for(let ri=0;ri<N;ri++){
+    fn(ri/(N-1),gi/(N-1),bi/(N-1),E,o); d[i++]=o[0];d[i++]=o[1];d[i++]=o[2];
+  }
+  return d;
+}
+function cubeText(N,d,title){
+  const out=['TITLE "'+title+'"','# erzeugt mit S-Log3 Look-Finder','LUT_3D_SIZE '+N,'DOMAIN_MIN 0.0 0.0 0.0','DOMAIN_MAX 1.0 1.0 1.0'];
+  for(let i=0;i<d.length;i+=3) out.push(d[i].toFixed(6)+' '+d[i+1].toFixed(6)+' '+d[i+2].toFixed(6));
+  return out.join('\n')+'\n';
+}
+// trilineare Anwendung auf ImageData; legal = Video-Level -> S-Log3-Code
+function applyLUT(src,dst,lut,N,legal){
+  const n1=N-1, s=src.data, d=dst.data, N2=N*N, len=s.length;
+  for(let i=0;i<len;i+=4){
+    let r=s[i]/255,g=s[i+1]/255,b=s[i+2]/255;
+    if(legal){ r=(64+876*r)/1023; g=(64+876*g)/1023; b=(64+876*b)/1023; }
+    r=clamp(r)*n1; g=clamp(g)*n1; b=clamp(b)*n1;
+    let r0=r|0,g0=g|0,b0=b|0; if(r0>=n1)r0=n1-1; if(g0>=n1)g0=n1-1; if(b0>=n1)b0=n1-1;
+    const fr=r-r0,fg=g-g0,fb=b-b0, base=(b0*N2+g0*N+r0)*3;
+    for(let c=0;c<3;c++){
+      const i000=base+c,i100=i000+3,i010=i000+N*3,i110=i010+3,i001=i000+N2*3,i101=i001+3,i011=i001+N*3,i111=i011+3;
+      const c00=lut[i000]+(lut[i100]-lut[i000])*fr, c10=lut[i010]+(lut[i110]-lut[i010])*fr,
+            c01=lut[i001]+(lut[i101]-lut[i001])*fr, c11=lut[i011]+(lut[i111]-lut[i011])*fr;
+      const c0=c00+(c10-c00)*fg, c1=c01+(c11-c01)*fg;
+      d[i+c]=(c0+(c1-c0)*fb)*255;
+    }
+    d[i+3]=255;
+  }
+}
+
+/* ============================================================
+   Analyse
+   ============================================================ */
+function analyzeFrames(frames,legal){
+  const H=new Float64Array(256); let n=0;
+  let sumSat=0,satN=0,skin=0,blue=0,green=0,warm=0,clipHi=0,crush=0,logRG=0,logBG=0,wbN=0;
+  const dispH=new Float64Array(256); const o=[0,0,0];
+  const E0={gr:1,gg:1,gb:1,L:lookParams(LOOKS[0],0,1,1)};
+  for(const f of frames){
+    const s=f.data;
+    for(let i=0;i<s.length;i+=4){
+      let r=s[i]/255,g=s[i+1]/255,b=s[i+2]/255;
+      if(legal){ r=(64+876*r)/1023; g=(64+876*g)/1023; b=(64+876*b)/1023; }
+      r=clamp(r);g=clamp(g);b=clamp(b);
+      const cy=.2126*r+.7152*g+.0722*b; H[Math.min(255,(cy*256)|0)]++; n++;
+      if(cy>.93) clipHi++; if(cy<.092) crush++;
+      gradeFull(r,g,b,E0,o);
+      const mx=Math.max(o[0],o[1],o[2]), mn=Math.min(o[0],o[1],o[2]), v=mx, sat=mx>0?(mx-mn)/mx:0;
+      const dy=.2126*o[0]+.7152*o[1]+.0722*o[2]; dispH[Math.min(255,(dy*256)|0)]++;
+      if(v>.12){
+        sumSat+=sat; satN++;
+        let h=0; const d=mx-mn;
+        if(d>0){ h = mx===o[0]? ((o[1]-o[2])/d)%6 : mx===o[1]? (o[2]-o[0])/d+2 : (o[0]-o[1])/d+4; h*=60; if(h<0)h+=360; }
+        if(h>=8&&h<=48&&sat>.18&&sat<.75&&v>.25) skin++;
+        else if(h>=175&&h<=255&&sat>.2) blue++;
+        else if(h>=65&&h<=165&&sat>.2) green++;
+        warm+=o[0]-o[2];
+        // Weißabgleich-Schätzung: mäßig gesättigte Mitteltöne (Grauwert-Annahme)
+        if(sat<.3&&dy>.15&&dy<.8){
+          const lr=slog3(r),lg=slog3(g),lb=slog3(b);
+          const R=Math.max(1e-4,M[0]*lr+M[1]*lg+M[2]*lb),G=Math.max(1e-4,M[3]*lr+M[4]*lg+M[5]*lb),B=Math.max(1e-4,M[6]*lr+M[7]*lg+M[8]*lb);
+          logRG+=Math.log2(R/G); logBG+=Math.log2(B/G); wbN++;
+        }
+      }
+    }
+  }
+  const pct=(hist,p)=>{ let a=0,t=p*hist.reduce((x,y)=>x+y,0); for(let i=0;i<256;i++){a+=hist[i]; if(a>=t) return (i+.5)/256;} return 1; };
+  const med=pct(H,.5), p2=pct(H,.02), p98=pct(H,.98);
+  const dMed=pct(dispH,.5), dp2=pct(dispH,.02), dp98=pct(dispH,.98);
+  const medLin=Math.max(1e-4,slog3(med));
+  const evSug=clamp(Math.log2(.11/medLin)*.5,-1.2,1.2);
+  const a=wbN>200?logRG/wbN:0, b=wbN>200?logBG/wbN:0;
+  const tSug=clamp((b-a)/.6*.5,-.8,.8), tnSug=clamp((-a-b)/.3*.5*.6,-.8,.8);
+  return {
+    hist:H,n,med,p2,p98,medLin,dMed,dRange:dp98-dp2,
+    sat:satN?sumSat/satN:0, skin:skin/Math.max(1,satN), blue:blue/Math.max(1,satN), green:green/Math.max(1,satN), warm:satN?warm/satN:0,
+    clip:clipHi/n, crush:crush/n, ev:Math.abs(evSug)<.12?0:evSug, t:Math.abs(tSug)<.04?0:tSug, tn:Math.abs(tnSug)<.04?0:tnSug,
+    evRaw:Math.log2(.18/medLin)
+  };
+}
+function features(A){
+  const f={};
+  f.low=clamp((.40-A.dMed)/.2); f.high=clamp((A.dMed-.52)/.2);
+  f.warm=clamp(A.warm/.14); f.cool=clamp(-A.warm/.08);
+  f.skin=clamp(A.skin/.07); f.blue=clamp(A.blue/.3); f.green=clamp(A.green/.3);
+  f.satLow=clamp((.30-A.sat)/.2); f.satHigh=clamp((A.sat-.42)/.25);
+  f.flat=clamp((.60-A.dRange)/.3); f.contrasty=clamp((A.dRange-.72)/.22);
+  return f;
+}
+const SCORE={
+ natural:f=>.45+.1*(1-f.low)*(1-f.high)+.05*(1-f.satHigh),
+ kodak:f=>.30+.35*f.skin+.22*f.warm+.08*(1-f.satHigh)-.15*f.low,
+ teal:f=>.18+.36*f.skin+.3*Math.max(f.blue,f.cool)+.1*f.contrasty,
+ moody:f=>.12+.55*f.low+.15*f.contrasty+.08*f.skin,
+ matte:f=>.24+.3*f.flat+.25*f.high+.1*f.satLow,
+ golden:f=>.12+.5*f.warm+.18*f.skin-.2*f.low,
+ nordic:f=>.14+.45*f.cool+.2*f.blue+.1*f.satLow,
+ vibrant:f=>.2+.3*f.green+.2*f.blue+.2*(1-f.low)-.2*f.satHigh,
+ muted:f=>.22+.38*f.satHigh+.15*f.skin,
+ neon:f=>.08+.42*f.low*Math.max(f.blue,f.satHigh)+.12*f.satHigh,
+ noir:f=>.08+.28*f.low+.28*f.contrasty
+};
+const WHY={
+ natural:[['satHigh',-1,''],['low',-1,''],['high',-1,'']],
+ kodak:[['skin','Viele Hauttöne im Bild'],['warm','Warme Grundstimmung'],['satHigh',-1,'']],
+ teal:[['skin','Hauttöne heben sich vom Hintergrund ab'],['blue','Viel Blau/Cyan im Bild (passt zur Teal-Seite)'],['cool','Kühle Umgebung als Gegenpol zu warmer Haut'],['contrasty','Guter Dynamikumfang für starken Look']],
+ moody:[['low','Szene ist dunkel / low-key'],['contrasty','Hoher Dynamikumfang trägt harte Kontraste']],
+ matte:[['flat','Geringer Kontrastumfang – Matte-Look wirkt natürlich'],['high','Helle, luftige Szene'],['satLow','Zurückhaltende Farben']],
+ golden:[['warm','Deutlich warme Farbtemperatur'],['skin','Hauttöne profitieren von goldenem Licht']],
+ nordic:[['cool','Kühle Grundfarbe'],['blue','Viel Blau im Bild'],['satLow','Geringe Sättigung']],
+ vibrant:[['green','Viel Grün (Natur)'],['blue','Viel Blau (Himmel/Wasser)']],
+ muted:[['satHigh','Farben sind sehr satt – ein ruhigerer Look beruhigt'],['skin','Hauttöne bleiben natürlich']],
+ neon:[['low','Nachtszene / dunkel'],['blue','Blaulicht-Anteile'],['satHigh','Kräftige Lichtfarben']],
+ noir:[['low','Dunkles Bild mit Tiefe'],['contrasty','Hoher Kontrast – S/W setzt Formen in Szene']]
+};
+function recommend(A){
+  const f=features(A);
+  const rows=LOOKS.map(l=>{
+    const raw=clamp(SCORE[l.id](f),0,1);
+    const why=(WHY[l.id]||[]).filter(w=>w[1]!==-1&&typeof w[1]==='string'&&f[w[0]]>.35).map(w=>w[1]);
+    return {id:l.id,score:raw,why};
+  }).sort((a,b)=>b.score-a.score);
+  const top=rows[0].score||1;
+  rows.forEach(r=>{ r.pct=Math.round(clamp(r.score/ (top*1.0),0,1)*Math.min(98,40+top*70)); if(!r.why.length) r.why=r.id==='natural'?['Sicherer, neutraler Ausgangspunkt']:['Passt moderat zu den Bildwerten']; });
+  return {rows,f};
+}
+
+/* ============================================================
+   UI / Medien
+   ============================================================ */
+const $=id=>document.getElementById(id);
+const cO=$('cO'), cG=$('cG'), ctxO=cO.getContext('2d',{willReadFrequently:true}), ctxG=cG.getContext('2d',{willReadFrequently:true});
+let video=null, imgEl=null, isVideo=false, srcData=null, dstData=null, analysis=null, recs=null, viewMode='after', renderQ=false, thumbT=0;
+const PW=800;
+const legal=()=>$('levels').value==='video';
+
+function setSize(w,h){ cO.width=cG.width=w; cO.height=cG.height=h; srcData=ctxO.createImageData(w,h); dstData=ctxO.createImageData(w,h); }
+function msg(t){ $('msg').textContent=t||''; if(t) setTimeout(()=>{ if($('msg').textContent===t) $('msg').textContent=''; },6000); }
+
+function showUI(){ $('viewCard').style.display=''; $('anaCard').style.display=''; $('rightCol').style.display=''; }
+
+/* Demo: synthetische Szene im linearen Licht -> S-Log3/S-Gamut3.Cine (Video-Level) */
+function makeDemo(){
+  const w=PW,h=Math.round(PW*9/16); const c=document.createElement('canvas'); c.width=w;c.height=h;
+  const id=c.getContext('2d').createImageData(w,h), d=id.data;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x/w,v=y/h; let R,G,B;
+    if(v<.58){ // Himmel mit warmer Sonne
+      const t=v/.58; R=lerp(.30,.85,t*t); G=lerp(.45,.55,t); B=lerp(.80,.35,t*t);
+      const sx=u-.72,sy=v-.40,dd=Math.sqrt(sx*sx+sy*sy*1.6); const glow=Math.exp(-dd*dd/.012)*2.2+Math.exp(-dd*dd/.1)*.5;
+      R+=glow*1.0;G+=glow*.72;B+=glow*.3;
+    }else{ // Wiese / Hügel
+      const t=(v-.58)/.42; R=lerp(.07,.025,t); G=lerp(.19,.07,t); B=lerp(.03,.015,t);
+      R+=.02*Math.sin(x*.4+y*.2)*.5;
+    }
+    // Berg-Silhouette
+    const ridge=.52+.05*Math.sin(u*9)+.03*Math.sin(u*21); if(v>ridge&&v<.6){ R=.05;G=.07;B=.1; }
+    // Person (Haut + Jacke)
+    const px=(u-.3)*w, py=(v-.55)*h;
+    if((px*px)/(70*70)+(py+60)*(py+60)/(85*85)<1){ R=.38;G=.20;B=.14; if(py>-20&&Math.hypot(px,py+60)>0) {} }
+    if(py>20&&Math.abs(px)<110&&py<h*.45){ R=.06;G=.12;B=.2; }
+    const lr=R,lg=G,lb=B;
+    const sr=MI[0]*lr+MI[1]*lg+MI[2]*lb, sg=MI[3]*lr+MI[4]*lg+MI[5]*lb, sb=MI[6]*lr+MI[7]*lg+MI[8]*lb;
+    const i=(y*w+x)*4;
+    d[i]  =clamp((slog3inv(Math.max(0,sr))*1023-64)/876)*255;
+    d[i+1]=clamp((slog3inv(Math.max(0,sg))*1023-64)/876)*255;
+    d[i+2]=clamp((slog3inv(Math.max(0,sb))*1023-64)/876)*255; d[i+3]=255;
+  }
+  c.getContext('2d').putImageData(id,0,0);
+  return c;
+}
+
+async function loadFile(file){
+  resetSource();
+  const url=URL.createObjectURL(file);
+  $('srcInfo').textContent=file.name;
+  if(file.type.startsWith('image/')){
+    const im=new Image(); im.src=url; await im.decode().catch(()=>{});
+    imgEl=im; isVideo=false; $('levels').value='full';
+    const h=Math.round(PW*im.naturalHeight/im.naturalWidth); setSize(PW,h); ctxO.drawImage(im,0,0,PW,h);
+    srcData.data.set(ctxO.getImageData(0,0,PW,h).data);
+    $('scrubRow').style.display='none'; await afterLoad([]); return;
+  }
+  const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='auto'; v.src=url;
+  const ok=await new Promise(res=>{ v.onloadeddata=()=>res(true); v.onerror=()=>res(false); setTimeout(()=>res(v.readyState>=2),9000); });
+  if(!ok||!v.videoWidth){ $('srcInfo').textContent='';
+    msg('Dieser Clip lässt sich im Browser nicht dekodieren (Codec). Versuch Safari oder ein Standbild.'); return; }
+  video=v; isVideo=true; $('levels').value='video';
+  const h=Math.round(PW*v.videoHeight/v.videoWidth); setSize(PW,h);
+  $('scrubRow').style.display=''; $('scrub').value=0;
+  $('srcInfo').textContent=file.name+' · '+v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' s';
+  await seek(Math.min(.5,v.duration/2));
+  await afterLoad(await sampleFrames(16));
+}
+function cloneData(id){ return {data:new Uint8ClampedArray(id.data)}; }
+function resetSource(){ video=null; imgEl=null; isVideo=false; }
+function seek(t){ return new Promise(res=>{ const f=()=>{video.removeEventListener('seeked',f);res();}; video.addEventListener('seeked',f); video.currentTime=t; setTimeout(res,2500); }).then(()=>{ ctxO.drawImage(video,0,0,cO.width,cO.height); srcData.data.set(ctxO.getImageData(0,0,cO.width,cO.height).data); }); }
+async function sampleFrames(N){
+  const c=document.createElement('canvas'); c.width=192;c.height=Math.round(192*cO.height/cO.width); const x=c.getContext('2d',{willReadFrequently:true}); const out=[];
+  const dur=video.duration||1;
+  for(let i=0;i<N;i++){
+    $('anaProgress').textContent='Analysiere Frame '+(i+1)+' / '+N+' …';
+    await new Promise(res=>{ const f=()=>{video.removeEventListener('seeked',f);res();}; video.addEventListener('seeked',f); video.currentTime=dur*(i+.5)/N; setTimeout(res,2500); });
+    x.drawImage(video,0,0,c.width,c.height); out.push(cloneData(x.getImageData(0,0,c.width,c.height)));
+  }
+  return out;
+}
+async function afterLoad(frames){
+  showUI();
+  if(isVideo){ await seek(video.currentTime); }
+  $('anaProgress').textContent='Analysiere …'; await new Promise(r=>setTimeout(r,20));
+  const fr=frames.filter(Boolean);
+  if(!isVideo){ const c=document.createElement('canvas'); c.width=192; c.height=Math.round(192*cO.height/cO.width); const x=c.getContext('2d'); x.drawImage(cO,0,0,c.width,c.height); fr.length=0; fr.push(x.getImageData(0,0,c.width,c.height)); }
+  runAnalysis(fr);
+  $('anaProgress').textContent='';
+  scrubInfo();
+}
+function runAnalysis(fr){
+  analysis=analyzeFrames(fr,legal());
+  recs=recommend(analysis);
+  Object.assign(state,{ev:analysis.ev,t:analysis.t,tn:analysis.tn,con:1,sat:1,k:1,auto:{ev:analysis.ev,t:analysis.t,tn:analysis.tn},look:recs.rows[0].id});
+  syncSliders(); renderAnalysisUI(); buildLookUI(); requestRender();
+}
+$('levels').addEventListener('change',()=>{ if(!analysis) return; const fr=[ (()=>{const c=document.createElement('canvas'); c.width=192;c.height=Math.round(192*cO.height/cO.width); const x=c.getContext('2d'); x.drawImage(cO,0,0,c.width,c.height); return x.getImageData(0,0,c.width,c.height);})() ]; runAnalysis(fr); });
+
+/* ---------- Analyse-UI ---------- */
+const pc=x=>Math.round(x*100)+' %';
+function renderAnalysisUI(){
+  const A=analysis, f=recs.f;
+  const evTxt = Math.abs(A.evRaw)<.3 ? 'gut belichtet' : A.evRaw>0 ? ('≈ '+A.evRaw.toFixed(1)+' Blenden zu dunkel') : ('≈ '+(-A.evRaw).toFixed(1)+' Blenden zu hell');
+  const kp=[
+   ['Belichtung (Median)',pc(A.med)+' IRE',evTxt+' (18 % Grau = 41 %)'],
+   ['Dynamik',pc(A.p2)+' – '+pc(A.p98),'2 %- bis 98 %-Perzentil im S-Log3-Signal'],
+   ['Schatten abgesoffen',(A.crush*100).toFixed(1)+' %',A.crush>.15?'viel unter Schwarzpegel':'unkritisch'],
+   ['Highlights nah am Clipping',(A.clip*100).toFixed(1)+' %',A.clip>.02?'prüfen, Highlights geschützt?':'unkritisch'],
+   ['Farbstich',A.t===0&&A.tn===0?'neutral':(A.t>0?'bläulich/kühl':'warm')+(Math.abs(A.tn)>.05?(A.tn>0?' · grünlich':' · magenta'):''),'Auto-Korrektur: Temp '+A.t.toFixed(2)+' / Tint '+A.tn.toFixed(2)],
+   ['Sättigung (Ø)',pc(A.sat),f.satHigh>.3?'sehr satt':f.satLow>.3?'zurückhaltend':'normal']
+  ];
+  $('kpis').innerHTML=kp.map(k=>'<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+'</div><div class="d">'+k[2]+'</div></div>').join('');
+  const tags=[];
+  if(f.low>.35)tags.push('dunkel / low-key'); if(f.high>.35)tags.push('hell / high-key');
+  if(f.skin>.35)tags.push('Hauttöne ('+pc(A.skin)+')'); if(f.green>.35)tags.push('viel Grün'); if(f.blue>.35)tags.push('viel Blau');
+  if(f.warm>.4)tags.push('warm'); if(f.cool>.4)tags.push('kühl');
+  if(f.flat>.4)tags.push('flaches Bild'); if(f.contrasty>.4)tags.push('hoher Kontrast');
+  if(!tags.length)tags.push('ausgewogene Szene');
+  $('tags').innerHTML=tags.map(t=>'<span class="tag">'+t+'</span>').join('');
+  $('autoInfo').textContent='Vorschlag aus Analyse: Belichtung '+(A.ev>=0?'+':'')+A.ev.toFixed(2)+' EV · Temp '+A.t.toFixed(2)+' · Tint '+A.tn.toFixed(2);
+}
+function drawHist(after){
+  const c=$('hist'), x=c.getContext('2d'), W=c.width,H=c.height; x.clearRect(0,0,W,H);
+  const bins=64; const draw=(arr,col)=>{ const b=new Float64Array(bins); let mx=0; for(let i=0;i<256;i++) b[i>>2]+=arr[i]; for(let i=0;i<bins;i++) mx=Math.max(mx,b[i]);
+    x.fillStyle=col; for(let i=0;i<bins;i++){ const h=Math.sqrt(b[i]/mx)*(H-14); x.fillRect(i*W/bins+1,H-h,W/bins-2,h);} };
+  draw(analysis.hist,'rgba(160,166,178,.55)');
+  if(after) draw(after,'rgba(232,163,61,.55)');
+  x.strokeStyle='rgba(255,255,255,.5)'; x.setLineDash([4,4]); x.beginPath(); const gx=420/1023*W; x.moveTo(gx,0); x.lineTo(gx,H); x.stroke(); x.setLineDash([]);
+  x.fillStyle='#bbb'; x.font='18px sans-serif'; x.fillText('18 %',gx+6,18);
+}
+
+/* ---------- Looks-UI ---------- */
+let thumbSrc=null;
+function makeThumbSrc(){
+  const c=document.createElement('canvas'); c.width=176; c.height=Math.round(176*cO.height/cO.width); const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(cO,0,0,c.width,c.height); return x.getImageData(0,0,c.width,c.height);
+}
+function renderThumb(cv,lookId){
+  const L=LOOKS.find(l=>l.id===lookId), save=state.look; state.look=lookId; const sk=state.k,sc=state.con,ss=state.sat; state.k=1;state.con=1;state.sat=1;
+  const E=makeEnv(); state.look=save; state.k=sk;state.con=sc;state.sat=ss;
+  const N=17, lut=buildLUT(N,E,'full'); const t=thumbSrc; cv.width=t.width; cv.height=t.height;
+  const out=new ImageData(t.width,t.height); applyLUT(t,out,lut,N,legal()); cv.getContext('2d').putImageData(out,0,0);
+}
+function buildLookUI(){
+  thumbSrc=makeThumbSrc();
+  const rr=recs.rows.slice(0,3);
+  $('recs').innerHTML='';
+  rr.forEach((r,i)=>{
+    const L=LOOKS.find(l=>l.id===r.id); const el=document.createElement('div'); el.className='rec'; el.dataset.id=r.id;
+    el.innerHTML='<canvas></canvas><div><div class="n"><span>'+(i+1)+'. '+L.name+'</span><em>'+r.pct+' %</em></div><div class="w">'+r.why.slice(0,2).join(' · ')+'</div><div class="bar"><i style="width:'+r.pct+'%"></i></div></div>';
+    el.onclick=()=>selectLook(r.id); $('recs').appendChild(el); renderThumb(el.querySelector('canvas'),r.id);
+  });
+  $('allLooks').innerHTML='';
+  LOOKS.forEach(L=>{ const el=document.createElement('div'); el.className='chip'; el.dataset.id=L.id; el.innerHTML='<canvas></canvas>'+L.name; el.onclick=()=>selectLook(L.id); $('allLooks').appendChild(el); renderThumb(el.querySelector('canvas'),L.id); });
+  markSel();
+}
+function markSel(){
+  document.querySelectorAll('.rec,.chip').forEach(e=>e.classList.toggle('sel',e.dataset.id===state.look));
+  $('lookDesc').textContent=LOOKS.find(l=>l.id===state.look).desc;
+}
+function selectLook(id){ state.look=id; markSel(); requestRender(); }
+
+/* ---------- Regler ---------- */
+const SL={sK:['k',v=>Math.round(v*100)+' %'],sEv:['ev',v=>(v>=0?'+':'')+v.toFixed(2)],sT:['t',v=>v.toFixed(2)],sTn:['tn',v=>v.toFixed(2)],sC:['con',v=>v.toFixed(2)],sS:['sat',v=>v.toFixed(2)]};
+function syncSliders(){ for(const id in SL){ const [k,fmt]=SL[id]; $(id).value=state[k]; $(id).nextElementSibling.textContent=fmt(+state[k]); } }
+for(const id in SL){ $(id).addEventListener('input',e=>{ const [k,fmt]=SL[id]; state[k]=+e.target.value; e.target.nextElementSibling.textContent=fmt(state[k]); requestRender(); }); }
+$('autoBtn').onclick=()=>{ if(!analysis)return; state.ev=state.auto.ev;state.t=state.auto.t;state.tn=state.auto.tn; syncSliders(); requestRender(); };
+$('resetBtn').onclick=()=>{ Object.assign(state,{ev:0,t:0,tn:0,con:1,sat:1,k:1}); syncSliders(); requestRender(); };
+
+/* ---------- Rendering ---------- */
+function requestRender(){ if(renderQ) return; renderQ=true; requestAnimationFrame(()=>{ renderQ=false; render(); }); }
+function render(){
+  if(!srcData) return;
+  const E=makeEnv(), N=33, lut=buildLUT(N,E,'full');
+  applyLUT(srcData,dstData,lut,N,legal());
+  ctxG.putImageData(dstData,0,0);
+  ctxO.putImageData(srcData,0,0);
+  applyView();
+  // Histogramm nachher
+  const H=new Float64Array(256), d=dstData.data; for(let i=0;i<d.length;i+=16){ const y=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255; H[Math.min(255,(y*256)|0)]+=1; }
+  if(analysis) drawHist(H);
+  // ffmpeg-Befehl
+  $('ffcmd').textContent='ffmpeg -i IN.MP4 -vf "setparams=range=pc,scale=out_color_matrix=bt709,format=gbrp16le,lut3d=file=look.cube:interp=tetrahedral,scale=out_range=tv:out_color_matrix=bt709,format=yuv422p10le" -c:v prores_ks -profile:v 3 -c:a copy OUT.mov';
+  clearTimeout(thumbT); thumbT=setTimeout(refreshThumbs,250);
+}
+function refreshThumbs(){ if(!thumbSrc) return; document.querySelectorAll('.rec,.chip').forEach(e=>renderThumb(e.querySelector('canvas'),e.dataset.id)); }
+function applyView(){
+  const lg=$('splitLabel'),sl=$('splitLine'),sp=$('splitPos'),l2=$('splitLabel2');
+  lg.classList.toggle('hidden',viewMode!=='split'); l2.classList.toggle('hidden',viewMode!=='split'); sl.classList.toggle('hidden',viewMode!=='split'); sp.classList.toggle('hidden',viewMode!=='split');
+  if(viewMode==='split'){ const p=+sp.value; cG.style.clipPath='inset(0 0 0 '+p+'%)'; sl.style.left=p+'%'; lg.textContent='Vorher'; l2.textContent='Nachher'; }
+  else cG.style.clipPath=viewMode==='before'?'inset(0 0 0 100%)':'none';
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{ viewMode=b.dataset.view; document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('sel',x===b)); applyView(); });
+$('splitPos').addEventListener('input',applyView);
+$('scrub').addEventListener('input',async e=>{ if(!video) return; const t=video.duration*(+e.target.value/1000); await seek(t); scrubInfo(); requestRender(); });
+function scrubInfo(){ if(video) $('scrubInfo').textContent='Frame bei '+video.currentTime.toFixed(1)+' s von '+video.duration.toFixed(1)+' s (Analyse nutzt 16 Frames über den ganzen Clip)'; else $('scrubInfo').textContent=''; }
+
+/* ---------- Datei / Drop / Demo ---------- */
+$('drop').onclick=()=>$('file').click();
+$('file').onchange=e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); };
+['dragenter','dragover'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('over');}));
+['dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over');}));
+$('drop').addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
+$('demoBtn').onclick=async()=>{
+  resetSource(); const c=makeDemo(); setSize(c.width,c.height); ctxO.drawImage(c,0,0); srcData.data.set(ctxO.getImageData(0,0,c.width,c.height).data);
+  $('levels').value='video'; $('scrubRow').style.display='none'; $('srcInfo').textContent='Demo-Szene (synthetisch)';
+  const x=document.createElement('canvas'); x.width=192; x.height=Math.round(192*c.height/c.width); const xc=x.getContext('2d'); xc.drawImage(c,0,0,x.width,x.height);
+  showUI(); runAnalysis([xc.getImageData(0,0,x.width,x.height)]); scrubInfo();
+};
+
+/* ---------- Export ---------- */
+function curMode(){ return document.querySelector('input[name=mode]:checked').value; }
+function curCube(){ const E=makeEnv(); const N=+$('lutSize').value, mode=curMode(); const L=LOOKS.find(l=>l.id===state.look);
+  const d=buildLUT(N,E,mode); return {text:cubeText(N,d,L.name+(mode==='full'?' (SLog3 SGamut3.Cine to Rec709)':' (Rec709 look)')), name:'SLog3_'+L.id+(mode==='full'?'_full':'_look')+'_'+N+'.cube'}; }
+$('dlBtn').onclick=async()=>{
+  const {text,name}=curCube(); msg('Erzeuge LUT …'); await new Promise(r=>setTimeout(r,10));
+  let dl=null; try{ dl=window.claude&&await window.claude.use('downloads'); }catch(e){}
+  if(dl){ try{ await dl.save({filename:name,data:new Blob([text],{type:'text/plain'})}); msg('Gespeichert: '+name); return; }catch(e){ msg('Speichern abgebrochen.'); return; } }
+  // Fallback für lokale Nutzung der Datei
+  try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'})); a.download=name; document.body.appendChild(a); a.click(); a.remove(); msg('Download gestartet: '+name); }
+  catch(e){ msg('Download nicht möglich – nutze „.cube kopieren“.'); }
+};
+$('cpBtn').onclick=async()=>{ const {text}=curCube(); try{ await navigator.clipboard.writeText(text); msg('.cube in Zwischenablage – in Texteditor einfügen und als .cube speichern.'); }catch(e){ msg('Kopieren nicht erlaubt.'); } };
+$('cpFf').onclick=async()=>{ try{ await navigator.clipboard.writeText($('ffcmd').textContent); msg('Befehl kopiert.'); }catch(e){ msg('Kopieren nicht erlaubt.'); } };
+
+// Debug-Hooks für Tests
+window.__t={slog3,slog3inv,M,gradeFull,gradeLook,buildLUT,cubeText,state,analyzeFrames,LOOKS};
+</script>
+</body>
+</html>
