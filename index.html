@@ -96,6 +96,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
       <button class="btn" id="demoBtn">Demo-Szene (synthetisches S-Log3) laden</button>
       <span class="hint" id="srcInfo"></span>
     </div>
+    <div id="loadStatus" class="note hidden" style="margin-top:10px"></div>
     <div class="note" style="margin-top:10px">
       Tipp Mac: <b>Safari</b> spielt A6700-Clips (H.265 10-bit 4:2:2) am zuverlässigsten ab. Läuft ein Clip in Chrome nicht, nimm Safari – oder lade ein Standbild.
     </div>
@@ -434,6 +435,7 @@ const PW=800;
 const legal=()=>$('levels').value==='video';
 
 function setSize(w,h){ cO.width=cG.width=w; cO.height=cG.height=h; srcData=ctxO.createImageData(w,h); dstData=ctxO.createImageData(w,h); }
+function status(t,err){ const e=$('loadStatus'); e.classList.toggle('hidden',!t); e.textContent=t||''; e.style.borderColor=err?'#7a3b22':''; e.style.color=err?'#f0b79c':''; }
 function msg(t){ $('msg').textContent=t||''; if(t) setTimeout(()=>{ if($('msg').textContent===t) $('msg').textContent=''; },6000); }
 
 function showUI(){ $('viewCard').style.display=''; $('anaCard').style.display=''; $('rightCol').style.display=''; }
@@ -470,27 +472,38 @@ function makeDemo(){
 }
 
 async function loadFile(file){
+  try{ await loadFile2(file); }catch(e){ status('Fehler beim Laden: '+(e&&e.message||e),true); }
+}
+async function loadFile2(file){
   resetSource();
   const url=URL.createObjectURL(file);
   $('srcInfo').textContent=file.name;
   if(file.type.startsWith('image/')){
-    const im=new Image(); im.src=url; await im.decode().catch(()=>{});
+    const im=new Image(); im.src=url; try{ await im.decode(); }catch(e){ status('Bild konnte nicht gelesen werden.',true); return; }
     imgEl=im; isVideo=false; $('levels').value='full';
     const h=Math.round(PW*im.naturalHeight/im.naturalWidth); setSize(PW,h); ctxO.drawImage(im,0,0,PW,h);
     srcData.data.set(ctxO.getImageData(0,0,PW,h).data);
-    $('scrubRow').style.display='none'; await afterLoad([]); return;
+    $('scrubRow').style.display='none'; status(''); await afterLoad([]); return;
   }
-  const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='auto'; v.src=url;
-  const ok=await new Promise(res=>{ v.onloadeddata=()=>res(true); v.onerror=()=>res(false); setTimeout(()=>res(v.readyState>=2),9000); });
-  if(!ok||!v.videoWidth){ $('srcInfo').textContent='';
-    msg('Dieser Clip lässt sich im Browser nicht dekodieren (Codec). Versuch Safari oder ein Standbild.'); return; }
+  status('Lade Clip … (große Dateien brauchen einen Moment)');
+  const v=document.createElement('video'); v.muted=true; v.defaultMuted=true; v.playsInline=true; v.preload='auto'; v.setAttribute('playsinline','');
+  v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none'; document.body.appendChild(v);
+  v.src=url;
+  const ok=await new Promise(res=>{ let done=false; const fin=x=>{ if(!done){done=true;res(x);} };
+    v.onloadedmetadata=()=>{ v.play().then(()=>{ v.pause(); fin(true); }).catch(()=>fin(true)); };
+    v.onerror=()=>fin(false); setTimeout(()=>fin(v.readyState>=1),20000); });
+  if(!ok||!v.videoWidth){ $('srcInfo').textContent=''; v.remove();
+    status('Dieser Clip lässt sich im Browser nicht dekodieren (Codec). Probier Safari, oder lade ein unbearbeitetes Standbild (PNG/JPG) – oder exportiere einen kurzen Ausschnitt als H.264/ProRes.',true); return; }
   video=v; isVideo=true; $('levels').value='video';
   const h=Math.round(PW*v.videoHeight/v.videoWidth); setSize(PW,h);
   $('scrubRow').style.display=''; $('scrub').value=0;
   $('srcInfo').textContent=file.name+' · '+v.videoWidth+'×'+v.videoHeight+' · '+v.duration.toFixed(1)+' s';
   await seek(Math.min(.5,v.duration/2));
+  if(!hasPixels()){ status('Der Clip wurde geladen, aber der Browser liefert nur schwarze Bilder (Codec nicht unterstützt). Probier Safari oder ein Standbild.',true); return; }
+  status('');
   await afterLoad(await sampleFrames(16));
 }
+function hasPixels(){ const d=srcData.data; for(let i=0;i<d.length;i+=97){ if(d[i]>3||d[i+1]>3||d[i+2]>3) return true; } return false; }
 function cloneData(id){ return {data:new Uint8ClampedArray(id.data)}; }
 function resetSource(){ video=null; imgEl=null; isVideo=false; }
 function seek(t){ return new Promise(res=>{ const f=()=>{video.removeEventListener('seeked',f);res();}; video.addEventListener('seeked',f); video.currentTime=t; setTimeout(res,2500); }).then(()=>{ ctxO.drawImage(video,0,0,cO.width,cO.height); srcData.data.set(ctxO.getImageData(0,0,cO.width,cO.height).data); }); }
@@ -623,7 +636,7 @@ function scrubInfo(){ if(video) $('scrubInfo').textContent='Frame bei '+video.cu
 
 /* ---------- Datei / Drop / Demo ---------- */
 $('drop').onclick=()=>$('file').click();
-$('file').onchange=e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); };
+$('file').onchange=e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); setTimeout(()=>{e.target.value='';},0); };
 ['dragenter','dragover'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over');}));
 $('drop').addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
