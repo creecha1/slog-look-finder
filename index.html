@@ -80,7 +80,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
 <body>
 <header>
   <h1>S-Log3 <span>Look-Finder</span></h1>
-  <div class="sub">v3 · Sony A6700 · S-Log3 / S-Gamut3.Cine · Analyse → Look-Vorschlag → LUT</div>
+  <div class="sub">v4 · Sony A6700 · S-Log3 / S-Gamut3.Cine · Analyse → Look-Vorschlag → LUT</div>
 </header>
 
 <main>
@@ -175,6 +175,9 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
     <div class="opt"><input type="radio" name="mode" value="look" id="mLook">
       <label for="mLook"><b>Nur Look</b> (Rec.709 → Rec.709)
       <small>Wenn du den Clip vorher selbst per Color Space Transform / Camera-LUT nach Rec.709 bringst.</small></label></div>
+    <div class="row" style="margin:8px 0">
+      <label class="hint" title="Wenn der Resolve-Look dunkler/kontrastreicher als die Vorschau ist, die andere Variante testen">Pegel-Variante <select id="lvlBake"><option value="raw">A · rohe Codewerte</option><option value="video">B · Video-Level normalisiert</option></select></label>
+    </div>
     <div class="row" style="margin:8px 0">
       <label class="hint">Größe <select id="lutSize"><option value="33">33³ (Standard)</option><option value="65">65³ (präziser)</option></select></label>
       <button class="btn pri" id="dlBtn">LUT als .cube speichern</button>
@@ -296,10 +299,11 @@ function gradeLook(r,g,b,E,o){
   const f=Math.pow;
   lookStage(clamp(f(Math.max(0,r),2.4)*E.gr,0,1)**GAM, clamp(f(Math.max(0,g),2.4)*E.gg,0,1)**GAM, clamp(f(Math.max(0,b),2.4)*E.gb,0,1)**GAM, E.L,o);
 }
-function buildLUT(N,E,mode){
+function buildLUT(N,E,mode,norm){
   const d=new Float32Array(N*N*N*3), o=[0,0,0], fn=mode==='look'?gradeLook:gradeFull; let i=0;
+  const m=norm&&mode==='full'?(x=>(64+876*x)/1023):(x=>x);
   for(let bi=0;bi<N;bi++)for(let gi=0;gi<N;gi++)for(let ri=0;ri<N;ri++){
-    fn(ri/(N-1),gi/(N-1),bi/(N-1),E,o); d[i++]=o[0];d[i++]=o[1];d[i++]=o[2];
+    fn(m(ri/(N-1)),m(gi/(N-1)),m(bi/(N-1)),E,o); d[i++]=o[0];d[i++]=o[1];d[i++]=o[2];
   }
   return d;
 }
@@ -664,7 +668,7 @@ $('demoBtn').onclick=async()=>{
 /* ---------- Export ---------- */
 function curMode(){ return document.querySelector('input[name=mode]:checked').value; }
 function curCube(){ const E=makeEnv(); const N=+$('lutSize').value, mode=curMode(); const L=LOOKS.find(l=>l.id===state.look);
-  const d=buildLUT(N,E,mode); return {text:cubeText(N,d,L.name+(mode==='full'?' (SLog3 SGamut3.Cine to Rec709)':' (Rec709 look)')), name:'SLog3_'+L.id+(mode==='full'?'_full':'_look')+'_'+N+'.cube'}; }
+  const norm=$('lvlBake').value==='video'; const d=buildLUT(N,E,mode,norm); return {text:cubeText(N,d,L.name+(mode==='full'?' (SLog3 SGamut3.Cine to Rec709)':' (Rec709 look)')), name:'SLog3_'+L.id+(mode==='full'?'_full'+(norm?'_B':'_A'):'_look')+'_'+N+'.cube'}; }
 $('dlBtn').onclick=async()=>{
   const {text,name}=curCube(); msg('Erzeuge LUT …'); await new Promise(r=>setTimeout(r,10));
   let dl=null; try{ dl=window.claude&&await window.claude.use('downloads'); }catch(e){}
