@@ -80,7 +80,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
 <body>
 <header>
   <h1>S-Log3 <span>Look-Finder</span></h1>
-  <div class="sub">Sony A6700 · S-Log3 / S-Gamut3.Cine · Analyse → Look-Vorschlag → LUT</div>
+  <div class="sub">v3 · Sony A6700 · S-Log3 / S-Gamut3.Cine · Analyse → Look-Vorschlag → LUT</div>
 </header>
 
 <main>
@@ -91,7 +91,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
       <b>Video hier hineinziehen</b> oder klicken (MP4/MOV, S-Log3/S-Gamut3.Cine)<br>
       <span class="hint">Das Video bleibt lokal in deinem Browser. Auch ein exportiertes Standbild (PNG/JPG, unbearbeitet) geht.</span>
     </div>
-    <input id="file" type="file" accept="video/*,image/*" class="hidden">
+    <input id="file" type="file" accept="video/*,image/*" multiple class="hidden">
     <div class="row" style="margin-top:10px">
       <button class="btn" id="demoBtn">Demo-Szene (synthetisches S-Log3) laden</button>
       <span class="hint" id="srcInfo"></span>
@@ -112,7 +112,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
       <label class="hint">Eingangspegel
         <select id="levels">
           <option value="video">Video-Level (A6700-Standard)</option>
-          <option value="full">Full-Level (Standbild-Export)</option>
+          <option value="full">Full-Level (Standbild ohne Pegelanpassung)</option>
         </select>
       </label>
     </div>
@@ -471,6 +471,20 @@ function makeDemo(){
   return c;
 }
 
+async function loadFiles(fl){
+  const imgs=fl.filter(f=>f.type.startsWith('image/'));
+  if(imgs.length>1){ try{ await loadImages(imgs); }catch(e){ status('Fehler beim Laden: '+(e&&e.message||e),true); } return; }
+  await loadFile(fl[0]);
+}
+async function loadImages(files){
+  resetSource(); status('Lade '+files.length+' Bilder …');
+  const ims=[]; for(const f of files){ const im=new Image(); im.src=URL.createObjectURL(f); try{ await im.decode(); ims.push(im); }catch(e){} }
+  if(!ims.length){ status('Bilder konnten nicht gelesen werden.',true); return; }
+  const a=ims[0]; const h=Math.round(PW*a.naturalHeight/a.naturalWidth); setSize(PW,h); $('levels').value='video';
+  ctxO.drawImage(a,0,0,PW,h); srcData.data.set(ctxO.getImageData(0,0,PW,h).data); $('scrubRow').style.display='none';
+  const fr=ims.map(im=>{ const c=document.createElement('canvas'); c.width=192; c.height=Math.round(192*h/PW); const x=c.getContext('2d'); x.drawImage(im,0,0,c.width,c.height); return x.getImageData(0,0,c.width,c.height); });
+  $('srcInfo').textContent=ims.length+' Standbilder'; status(''); showUI(); runAnalysis(fr); scrubInfo();
+}
 async function loadFile(file){
   try{ await loadFile2(file); }catch(e){ status('Fehler beim Laden: '+(e&&e.message||e),true); }
 }
@@ -480,7 +494,7 @@ async function loadFile2(file){
   $('srcInfo').textContent=file.name;
   if(file.type.startsWith('image/')){
     const im=new Image(); im.src=url; try{ await im.decode(); }catch(e){ status('Bild konnte nicht gelesen werden.',true); return; }
-    imgEl=im; isVideo=false; $('levels').value='full';
+    imgEl=im; isVideo=false; $('levels').value='video';
     const h=Math.round(PW*im.naturalHeight/im.naturalWidth); setSize(PW,h); ctxO.drawImage(im,0,0,PW,h);
     srcData.data.set(ctxO.getImageData(0,0,PW,h).data);
     $('scrubRow').style.display='none'; status(''); await afterLoad([]); return;
@@ -492,8 +506,8 @@ async function loadFile2(file){
   const ok=await new Promise(res=>{ let done=false; const fin=x=>{ if(!done){done=true;res(x);} };
     v.onloadedmetadata=()=>{ v.play().then(()=>{ v.pause(); fin(true); }).catch(()=>fin(true)); };
     v.onerror=()=>fin(false); setTimeout(()=>fin(v.readyState>=1),20000); });
-  if(!ok||!v.videoWidth){ $('srcInfo').textContent=''; v.remove();
-    status('Dieser Clip lässt sich im Browser nicht dekodieren (Codec). Probier Safari, oder lade ein unbearbeitetes Standbild (PNG/JPG) – oder exportiere einen kurzen Ausschnitt als H.264/ProRes.',true); return; }
+  if(!ok||!v.videoWidth){ const code=v.error?v.error.code:'–'; $('srcInfo').textContent=''; v.remove();
+    status('Der Browser kann diesen Clip nicht abspielen (Fehlercode '+code+', Typ „'+(file.type||'unbekannt')+'“, '+(file.size/1e6).toFixed(0)+' MB). Das passiert bei A6700-Clips (H.265 10-bit 4:2:2) vor allem in Chrome. Lösung: Frames mit ffmpeg herausziehen und alle PNGs hier hineinziehen:  ffmpeg -i CLIP.MP4 -vf "fps=1/4,scale=1280:-1:in_color_matrix=bt709:in_range=limited:out_range=full" frame_%03d.png  (Terminal, brew install ffmpeg). Alternativ Safari probieren.',true); return; }
   video=v; isVideo=true; $('levels').value='video';
   const h=Math.round(PW*v.videoHeight/v.videoWidth); setSize(PW,h);
   $('scrubRow').style.display=''; $('scrub').value=0;
@@ -636,10 +650,10 @@ function scrubInfo(){ if(video) $('scrubInfo').textContent='Frame bei '+video.cu
 
 /* ---------- Datei / Drop / Demo ---------- */
 $('drop').onclick=()=>$('file').click();
-$('file').onchange=e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); setTimeout(()=>{e.target.value='';},0); };
+$('file').onchange=e=>{ const fl=[...e.target.files]; if(fl.length) loadFiles(fl); setTimeout(()=>{e.target.value='';},0); };
 ['dragenter','dragover'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over');}));
-$('drop').addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
+$('drop').addEventListener('drop',e=>{ const fl=[...e.dataTransfer.files]; if(fl.length) loadFiles(fl); });
 $('demoBtn').onclick=async()=>{
   resetSource(); const c=makeDemo(); setSize(c.width,c.height); ctxO.drawImage(c,0,0); srcData.data.set(ctxO.getImageData(0,0,c.width,c.height).data);
   $('levels').value='video'; $('scrubRow').style.display='none'; $('srcInfo').textContent='Demo-Szene (synthetisch)';
