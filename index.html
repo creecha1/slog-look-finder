@@ -31,7 +31,13 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:1
 .btn.sel{border-color:var(--acc);color:var(--acc2)}
 .btn:disabled{opacity:.45;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#stage{position:relative;background:#000;border-radius:8px;overflow:hidden;line-height:0}
+body.loaded #loadCard{order:3}
+body.loaded #viewCard{order:1}
+body.loaded #anaCard{order:2}
+body.loaded #drop{padding:14px 16px}
+body.loaded #loadCard .note{display:none}
+.col{}
+#stage{margin:0 auto;position:relative;background:#000;border-radius:8px;overflow:hidden;line-height:0}
 #stage canvas{width:100%;height:auto;display:block}
 #cG{position:absolute;inset:0}
 #splitLabel{position:absolute;top:8px;left:10px;font-size:11px;line-height:1.2;background:rgba(0,0,0,.55);padding:3px 7px;border-radius:5px;color:#ddd;pointer-events:none}
@@ -80,11 +86,11 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
 <body>
 <header>
   <h1>S-Log3 <span>Look-Finder</span></h1>
-  <div class="sub">v4 · Sony A6700 · S-Log3 / S-Gamut3.Cine · Analyse → Look-Vorschlag → LUT</div>
+  <div class="sub">v5 · Sony A6700 · S-Log3 / S-Gamut3.Cine · Analyse → Look-Vorschlag → LUT</div>
 </header>
 
 <main>
-<div class="col">
+<div class="col" id="leftCol">
   <section class="card" id="loadCard">
     <h2>1 · Clip laden</h2>
     <div id="drop">
@@ -94,6 +100,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
     <input id="file" type="file" accept="video/*,image/*" multiple class="hidden">
     <div class="row" style="margin-top:10px">
       <button class="btn" id="demoBtn">Demo-Szene (synthetisches S-Log3) laden</button>
+      <button class="btn hidden" id="resetVideo">✕ Video entfernen / zurücksetzen</button>
       <span class="hint" id="srcInfo"></span>
     </div>
     <div id="loadStatus" class="note hidden" style="margin-top:10px"></div>
@@ -109,6 +116,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
       <button class="btn" data-view="split">Split</button>
       <button class="btn" data-view="before">Vorher (S-Log3 flach)</button>
       <span style="flex:1"></span>
+      <button class="btn" id="resetVideo2" title="Entfernt das geladene Video aus dem Speicher">✕ Reset</button>
       <label class="hint">Eingangspegel
         <select id="levels">
           <option value="video">Video-Level (A6700-Standard)</option>
@@ -434,15 +442,17 @@ function recommend(A){
    ============================================================ */
 const $=id=>document.getElementById(id);
 const cO=$('cO'), cG=$('cG'), ctxO=cO.getContext('2d',{willReadFrequently:true}), ctxG=cG.getContext('2d',{willReadFrequently:true});
-let video=null, imgEl=null, isVideo=false, srcData=null, dstData=null, analysis=null, recs=null, viewMode='after', renderQ=false, thumbT=0;
+let curUrls=[]; let video=null, imgEl=null, isVideo=false, srcData=null, dstData=null, analysis=null, recs=null, viewMode='after', renderQ=false, thumbT=0;
 const PW=800;
 const legal=()=>$('levels').value==='video';
 
-function setSize(w,h){ cO.width=cG.width=w; cO.height=cG.height=h; srcData=ctxO.createImageData(w,h); dstData=ctxO.createImageData(w,h); }
+function fitStage(){ if(!cO.width) return; const maxH=Math.max(240,window.innerHeight*0.58); $('stage').style.maxWidth=Math.round(maxH*cO.width/cO.height)+'px'; }
+window.addEventListener('resize',fitStage);
+function setSize(w,h){ cO.width=cG.width=w; cO.height=cG.height=h; srcData=ctxO.createImageData(w,h); dstData=ctxO.createImageData(w,h); fitStage(); }
 function status(t,err){ const e=$('loadStatus'); e.classList.toggle('hidden',!t); e.textContent=t||''; e.style.borderColor=err?'#7a3b22':''; e.style.color=err?'#f0b79c':''; }
 function msg(t){ $('msg').textContent=t||''; if(t) setTimeout(()=>{ if($('msg').textContent===t) $('msg').textContent=''; },6000); }
 
-function showUI(){ $('viewCard').style.display=''; $('anaCard').style.display=''; $('rightCol').style.display=''; }
+function showUI(){ document.body.classList.add('loaded'); $('resetVideo').classList.remove('hidden'); $('viewCard').style.display=''; $('anaCard').style.display=''; $('rightCol').style.display=''; }
 
 /* Demo: synthetische Szene im linearen Licht -> S-Log3/S-Gamut3.Cine (Video-Level) */
 function makeDemo(){
@@ -482,7 +492,7 @@ async function loadFiles(fl){
 }
 async function loadImages(files){
   resetSource(); status('Lade '+files.length+' Bilder …');
-  const ims=[]; for(const f of files){ const im=new Image(); im.src=URL.createObjectURL(f); try{ await im.decode(); ims.push(im); }catch(e){} }
+  const ims=[]; for(const f of files){ const im=new Image(); const u=URL.createObjectURL(f); curUrls.push(u); im.src=u; try{ await im.decode(); ims.push(im); }catch(e){} }
   if(!ims.length){ status('Bilder konnten nicht gelesen werden.',true); return; }
   const a=ims[0]; const h=Math.round(PW*a.naturalHeight/a.naturalWidth); setSize(PW,h); $('levels').value='video';
   ctxO.drawImage(a,0,0,PW,h); srcData.data.set(ctxO.getImageData(0,0,PW,h).data); $('scrubRow').style.display='none';
@@ -494,7 +504,7 @@ async function loadFile(file){
 }
 async function loadFile2(file){
   resetSource();
-  const url=URL.createObjectURL(file);
+  const url=URL.createObjectURL(file); curUrls.push(url);
   $('srcInfo').textContent=file.name;
   if(file.type.startsWith('image/')){
     const im=new Image(); im.src=url; try{ await im.decode(); }catch(e){ status('Bild konnte nicht gelesen werden.',true); return; }
@@ -523,7 +533,17 @@ async function loadFile2(file){
 }
 function hasPixels(){ const d=srcData.data; for(let i=0;i<d.length;i+=97){ if(d[i]>3||d[i+1]>3||d[i+2]>3) return true; } return false; }
 function cloneData(id){ return {data:new Uint8ClampedArray(id.data)}; }
-function resetSource(){ video=null; imgEl=null; isVideo=false; }
+function resetSource(){ if(video){ try{ video.pause(); video.removeAttribute('src'); video.load(); video.remove(); }catch(e){} } curUrls.forEach(u=>URL.revokeObjectURL(u)); curUrls=[]; video=null; imgEl=null; isVideo=false; }
+function resetAll(){
+  resetSource(); srcData=null; dstData=null; analysis=null; recs=null; thumbSrc=null; viewMode='after';
+  [ctxO,ctxG].forEach(c=>c.clearRect(0,0,c.canvas.width,c.canvas.height)); cO.width=cG.width=1; cO.height=cG.height=1;
+  document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('sel',x.dataset.view==='after'));
+  ['viewCard','anaCard','rightCol'].forEach(i=>$(i).style.display='none');
+  document.body.classList.remove('loaded'); $('resetVideo').classList.add('hidden');
+  $('srcInfo').textContent=''; status(''); $('scrubInfo').textContent=''; $('recs').innerHTML=''; $('allLooks').innerHTML='';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+$('resetVideo').onclick=resetAll; $('resetVideo2').onclick=resetAll;
 function seek(t){ return new Promise(res=>{ const f=()=>{video.removeEventListener('seeked',f);res();}; video.addEventListener('seeked',f); video.currentTime=t; setTimeout(res,2500); }).then(()=>{ ctxO.drawImage(video,0,0,cO.width,cO.height); srcData.data.set(ctxO.getImageData(0,0,cO.width,cO.height).data); }); }
 async function sampleFrames(N){
   const c=document.createElement('canvas'); c.width=192;c.height=Math.round(192*cO.height/cO.width); const x=c.getContext('2d',{willReadFrequently:true}); const out=[];
