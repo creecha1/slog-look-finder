@@ -6,7 +6,7 @@ Live: https://creecha1.github.io/slog-look-finder/
 
 ## Kameras
 Oben die Kamera wählen, das Profil legt die App fest (laut Sony-Hilfeseiten): 
-- **S-Log3 / S-Gamut3.Cine:** A6700, A6500, A6300, ZV-E10, ZV-E10 II, ZV-1A, α7 V, α7 IV, α7 III, α7C, α7C II, α7CR, α7S III, α7S II, α7R III/IV/V/VI
+- **S-Log3 / S-Gamut3.Cine:** A6700, A6500, A6300, ZV-E10, ZV-E10 II, ZV-1, ZV-1 II, ZV-1A, ZV-1F, α7 V, α7 IV, α7 III, α7C, α7C II, α7CR, α7S III, α7S II, α7R III/IV/V/VI
 - **S-Log2 / S-Gamut** (kein S-Log3 vorhanden): α7 II, α7S, α7R II
 
 Bei Kameras, die beide Profile können, nimmt die App S-Log3 (Sony-Preset PP8) an. Material in S-Log2 oder S-Gamut3 würde dort falsch gerechnet. Die erste α7/α7R ist nicht enthalten (keine Sony-Hilfeseite gefunden, kein S-Log belegt). Bei der α7S III gibt es S-Log2 nur bis Firmware 3.x.
