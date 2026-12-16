@@ -22,7 +22,7 @@ Empfohlen: **Safari auf macOS** (H.265 10-bit 4:2:2). In Chrome ggf. Standbilder
 `ffmpeg -i CLIP.MP4 -vf "fps=1/4,scale=1280:-1:in_color_matrix=bt709:in_range=limited:out_range=full" frame_%03d.png`
 
 ## DaVinci Resolve
-LUT auf den Clip legen. Weicht der Look von der Vorschau ab, die **Pegel-Variante B** (Video-Level normalisiert) testen: Resolve rechnet bei „Data Levels: Video“ den Pegel vor der LUT um.
+LUT auf den Clip legen. Standard ist **Pegel-Variante B** (Video-Level normalisiert): Resolve rechnet bei „Data Levels: Video/Auto“ den Pegel vor der LUT um, B gleicht das aus (an der A6700 in Resolve getestet, B war näher an der Vorschau). Weicht der Look ab, **Variante A** (rohe Codewerte) probieren, etwa bei Data Levels „Full“.
 
 ## Technik
 - Decode: S-Log3 (Sony-Formel, Codewerte/1023) bzw. S-Log2 (Video-Pegel, Mittelgrau = Code 347) → linear; S-Gamut3.Cine bzw. S-Gamut → Rec.709 per 3×3-Matrix.

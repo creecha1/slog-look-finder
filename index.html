@@ -90,7 +90,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
 <header>
   <h1>S-Log <span>Look-Finder</span></h1>
   <div class="camsel"><label>Kamera <select id="camSel"></select></label></div>
-  <div class="sub">v6 · <span class="camlbl"></span> · Analyse → Look-Vorschlag → LUT</div>
+  <div class="sub">v7 · <span class="camlbl"></span> · Analyse → Look-Vorschlag → LUT</div>
 </header>
 
 <div id="camNote" style="padding:0 24px"></div>
@@ -189,7 +189,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
       <label for="mLook"><b>Nur Look</b> (Rec.709 → Rec.709)
       <small>Wenn du den Clip vorher selbst per Color Space Transform / Camera-LUT nach Rec.709 bringst.</small></label></div>
     <div class="row" style="margin:8px 0">
-      <label class="hint" title="Wenn der Resolve-Look dunkler/kontrastreicher als die Vorschau ist, die andere Variante testen">Pegel-Variante <select id="lvlBake"><option value="raw">A · rohe Codewerte</option><option value="video">B · Video-Level normalisiert</option></select></label>
+      <label class="hint" title="B passt, wenn Resolve den Clip mit Data Levels Video/Auto liest (Standard). Wirkt der Look dunkler/kontrastreicher als die Vorschau, A testen">Pegel-Variante <select id="lvlBake"><option value="video" selected>B · Video-Level normalisiert (empfohlen)</option><option value="raw">A · rohe Codewerte</option></select></label>
     </div>
     <div class="row" style="margin:8px 0">
       <label class="hint">Größe <select id="lutSize"><option value="33">33³ (Standard)</option><option value="65">65³ (präziser)</option></select></label>
