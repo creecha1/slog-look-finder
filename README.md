@@ -34,3 +34,5 @@ LUT auf den Clip legen. Standard ist **Pegel-Variante B** (Video-Level normalisi
 
 ## Tests
 `node tests/smoke.js` (Playwright + ffmpeg), `tests/ffmpeg-check.sh look.cube` und Profil-Prüfung: `node tests/dump_profiles.js > p.json && python tests/verify_profiles.py p.json` (benötigt `colour-science`).
+
+[Impressum](impressum.html)
