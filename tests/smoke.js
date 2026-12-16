@@ -11,6 +11,12 @@ fs.writeFileSync(tmp+'/bad.mp4','garbage');
   // 1) Mathematik: 18 % Grau
   const g=await p.evaluate(()=>{const T=__t,o=[0,0,0];T.gradeFull(420/1023,420/1023,420/1023,{gr:1,gg:1,gb:1,L:{c:1,p:.46,sat:1,sh:[0,0,0],hi:[0,0,0],lift:0,white:1,gm:1,mono:0}},o);return {o,lin:T.slog3(420/1023)}});
   ok(Math.abs(g.lin-.18)<1e-6,'S-Log3 420 -> 0,18 linear'); ok(Math.abs(g.o[0]-.458)<.01,'Mittelgrau -> ~0,458 Display');
+  // 1b) Kamera-Profile
+  const cams=await p.evaluate(()=>__t.CAMERAS.map(c=>[c.id,c.p]));
+  ok(cams.length>=19,'Kameraliste: '+cams.length+' Modelle');
+  ok(cams.find(c=>c[0]==='a7ii')[1]==='slog2'&&cams.find(c=>c[0]==='a6700')[1]==='slog3cine','Profil-Zuordnung (a7 II = S-Log2, A6700 = S-Log3)');
+  const g2=await p.evaluate(()=>{const q=__t.PROFILES.slog2; return [q.dec(347.3/1023), q.enc(q.dec(.5))-.5]});
+  ok(Math.abs(g2[0]-.18)<.002&&Math.abs(g2[1])<1e-9,'S-Log2: Code 347 -> 0,18 und Rundlauf');
   // 2) Demo-Szene
   await p.click('#demoBtn'); await p.waitForTimeout(1000); ok(await p.locator('.rec').count()===3,'Demo: 3 Empfehlungen');
   // 3) kaputter Clip -> sichtbare Fehlermeldung

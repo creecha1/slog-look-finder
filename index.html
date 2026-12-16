@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>S-Log3 Look-Finder für die Sony A6700</title>
+<title>S-Log Look-Finder für Sony Kameras</title>
 <meta name="claude:search" content="Browser-Tool für Videografen: ein S-Log3/S-Gamut3.Cine-Clip wird geladen, analysiert (Belichtung, Weißabgleich, Kontrast, Farbanteile) und passende Looks werden vorgeschlagen. Man sieht eine Live-Vorschau mit Vorher/Nachher, justiert Regler und exportiert eine .cube-LUT für DaVinci Resolve, Final Cut oder Premiere. Dunkles, filmisches Colorist-Interface, ähnlich einem LUT-Generator.">
 <style>
 :root{
@@ -81,25 +81,30 @@ details ol{margin:8px 0 0 18px;padding:0;color:#c9ccd2;font-size:13px} details l
 .hidden{display:none!important}
 select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit}
 .note{overflow-wrap:anywhere;background:#1d1b16;border:1px solid #3a3322;color:#d8c9a2;border-radius:8px;padding:8px 10px;font-size:12.5px}
+#camSel{font-weight:600}
+.camsel{margin-left:auto}
+#camNote{flex-basis:100%;color:var(--mut);font-size:12px;margin-top:-4px}
 </style>
 </head>
 <body>
 <header>
-  <h1>S-Log3 <span>Look-Finder</span></h1>
-  <div class="sub">v5 · Sony A6700 · S-Log3 / S-Gamut3.Cine · Analyse → Look-Vorschlag → LUT</div>
+  <h1>S-Log <span>Look-Finder</span></h1>
+  <div class="camsel"><label>Kamera <select id="camSel"></select></label></div>
+  <div class="sub">v6 · <span class="camlbl"></span> · Analyse → Look-Vorschlag → LUT</div>
 </header>
 
+<div id="camNote" style="padding:0 24px"></div>
 <main>
 <div class="col" id="leftCol">
   <section class="card" id="loadCard">
     <h2>1 · Clip laden</h2>
     <div id="drop">
-      <b>Video hier hineinziehen</b> oder klicken (MP4/MOV, S-Log3/S-Gamut3.Cine)<br>
+      <b>Video hier hineinziehen</b> oder klicken (MP4/MOV, <span class="plbl">S-Log3 / S-Gamut3.Cine</span>)<br>
       <span class="hint">Das Video bleibt lokal in deinem Browser. Auch ein exportiertes Standbild (PNG/JPG, unbearbeitet) geht.</span>
     </div>
     <input id="file" type="file" accept="video/*,image/*" multiple class="hidden">
     <div class="row" style="margin-top:10px">
-      <button class="btn" id="demoBtn">Demo-Szene (synthetisches S-Log3) laden</button>
+      <button class="btn" id="demoBtn">Demo-Szene (synthetisches Log-Bild) laden</button>
       <button class="btn hidden" id="resetVideo">✕ Video entfernen / zurücksetzen</button>
       <span class="hint" id="srcInfo"></span>
     </div>
@@ -114,7 +119,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
     <div class="row" style="margin-bottom:8px">
       <button class="btn sel" data-view="after">Nachher</button>
       <button class="btn" data-view="split">Split</button>
-      <button class="btn" data-view="before">Vorher (S-Log3 flach)</button>
+      <button class="btn" data-view="before">Vorher (flaches Log-Bild)</button>
       <span style="flex:1"></span>
       <button class="btn" id="resetVideo2" title="Entfernt das geladene Video aus dem Speicher">✕ Reset</button>
       <label class="hint">Eingangspegel
@@ -143,7 +148,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
       <div class="kpis" id="kpis"></div>
       <div style="margin:10px 0 4px" id="tags"></div>
       <canvas id="hist" width="900" height="220"></canvas>
-      <div class="hint" style="margin-top:4px">Histogramm: grau = Original (S-Log3-Codewerte, Markierung = 18 % Mittelgrau bei 41 %) · orange = nach Grading</div>
+      <div class="hint" style="margin-top:4px">Histogramm: grau = Original (Log-Codewerte, Markierung = 18 % Mittelgrau bei <span id="greyPct">41</span> %) · orange = nach Grading</div>
     </div>
   </section>
 </div>
@@ -178,7 +183,7 @@ select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);bo
   <section class="card">
     <h2>4 · Umsetzen</h2>
     <div class="opt"><input type="radio" name="mode" value="full" id="mFull" checked>
-      <label for="mFull"><b>Komplett-LUT</b> (S-Log3/S-Gamut3.Cine → Rec.709 inkl. Look)
+      <label for="mFull"><b>Komplett-LUT</b> (<span class="plbl">S-Log3 / S-Gamut3.Cine</span> → Rec.709 inkl. Look)
       <small>Ein Schritt: LUT direkt auf den Clip legen. Empfohlen ohne Color Management.</small></label></div>
     <div class="opt"><input type="radio" name="mode" value="look" id="mLook">
       <label for="mLook"><b>Nur Look</b> (Rec.709 → Rec.709)
@@ -232,6 +237,40 @@ function inv3(m){
 }
 function slog3(x){ x*=1023; return x>=171.2102946929 ? Math.pow(10,(x-420)/261.5)*0.19-0.01 : (x-95)*0.01125/(171.2102946929-95); }
 function slog3inv(y){ return (y>=0.01125 ? 420+Math.log10((y+0.01)/0.19)*261.5 : y*(171.2102946929-95)/0.01125+95)/1023; }
+/* S-Log2 (Sony): Kurve ist auf dem Video-Pegel u=(Code-64)/876 definiert; Mittelgrau = Code 347.
+   Formeln und Matrizen gegen colour-science 0.4.7 geprüft (tests/verify_profiles.py). */
+const S1_U0=0.432699*Math.log10(0.037584)+0.646596;
+function slog2(x){ const u=(x*1023-64)/876; const y1=u>=S1_U0 ? Math.pow(10,(u-0.646596)/0.432699)-0.037584 : (u-0.030001222851889303)/5; return y1*0.9*219/155; }
+function slog2inv(y){ const x1=y*155/219/0.9; const u=x1>=0 ? 0.432699*Math.log10(x1+0.037584)+0.646596 : x1*5+0.030001222851889303; return (u*876+64)/1023; }
+const M_SGAMUT=[1.8779151285,-0.7941687613,-0.0837463671,-0.1768069813,1.3509996208,-0.1741926395,-0.0262011264,-0.1484222623,1.1746233888]; // S-Gamut -> Rec.709
+const PROFILES={
+  slog3cine:{label:'S-Log3 / S-Gamut3.Cine',short:'S-Log3',M:M,dec:slog3,enc:slog3inv},
+  slog2:{label:'S-Log2 / S-Gamut',short:'S-Log2',M:M_SGAMUT,dec:slog2,enc:slog2inv}
+};
+Object.values(PROFILES).forEach(q=>{ q.MI=inv3(q.M); q.grey=q.enc(0.18); q.black=q.enc(0); q.crush=q.black-.001; });
+// Kameras (Profile laut Sony-Hilfeseiten). both = nimmt auch das jeweils andere Profil auf
+const CAMERAS=[
+ {id:'a6700',name:'Sony A6700',g:'APS-C',p:'slog3cine'},
+ {id:'a6500',name:'Sony A6500',g:'APS-C',p:'slog3cine',both:'S-Log2'},
+ {id:'a6300',name:'Sony A6300',g:'APS-C',p:'slog3cine',both:'S-Log2'},
+ {id:'zve10m2',name:'Sony ZV-E10 II',g:'APS-C',p:'slog3cine'},
+ {id:'a7v',name:'Sony α7 V',g:'Alpha 7',p:'slog3cine'},
+ {id:'a7iv',name:'Sony α7 IV',g:'Alpha 7',p:'slog3cine',both:'S-Log2'},
+ {id:'a7iii',name:'Sony α7 III',g:'Alpha 7',p:'slog3cine',both:'S-Log2'},
+ {id:'a7ii',name:'Sony α7 II',g:'Alpha 7',p:'slog2'},
+ {id:'a7c',name:'Sony α7C',g:'Alpha 7',p:'slog3cine',both:'S-Log2'},
+ {id:'a7cii',name:'Sony α7C II',g:'Alpha 7',p:'slog3cine'},
+ {id:'a7cr',name:'Sony α7CR',g:'Alpha 7',p:'slog3cine'},
+ {id:'a7siii',name:'Sony α7S III',g:'Alpha 7',p:'slog3cine',both:'S-Log2 (nur bis Firmware 3.x)'},
+ {id:'a7sii',name:'Sony α7S II',g:'Alpha 7',p:'slog3cine',both:'S-Log2'},
+ {id:'a7s',name:'Sony α7S',g:'Alpha 7',p:'slog2'},
+ {id:'a7riii',name:'Sony α7R III',g:'Alpha 7',p:'slog3cine',both:'S-Log2'},
+ {id:'a7riv',name:'Sony α7R IV',g:'Alpha 7',p:'slog3cine',both:'S-Log2'},
+ {id:'a7rv',name:'Sony α7R V',g:'Alpha 7',p:'slog3cine',both:'S-Log2'},
+ {id:'a7rvi',name:'Sony α7R VI',g:'Alpha 7',p:'slog3cine'},
+ {id:'a7rii',name:'Sony α7R II',g:'Alpha 7',p:'slog2'}
+];
+let CAM=CAMERAS[0], P=PROFILES[CAM.p];
 const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const GAM=1/2.4;
@@ -298,8 +337,8 @@ function lookStage(r,g,b,L,o){
 }
 // S-Log3-Code (0..1) -> Display (Rec.709 Gamma 2.4)
 function gradeFull(r,g,b,E,o){
-  const lr=slog3(r),lg=slog3(g),lb=slog3(b);
-  let R=Math.max(0,M[0]*lr+M[1]*lg+M[2]*lb)*E.gr, G=Math.max(0,M[3]*lr+M[4]*lg+M[5]*lb)*E.gg, B=Math.max(0,M[6]*lr+M[7]*lg+M[8]*lb)*E.gb;
+  const lr=P.dec(r),lg=P.dec(g),lb=P.dec(b), PM=P.M;
+  let R=Math.max(0,PM[0]*lr+PM[1]*lg+PM[2]*lb)*E.gr, G=Math.max(0,PM[3]*lr+PM[4]*lg+PM[5]*lb)*E.gg, B=Math.max(0,PM[6]*lr+PM[7]*lg+PM[8]*lb)*E.gb;
   lookStage(Math.pow(tone(R),GAM),Math.pow(tone(G),GAM),Math.pow(tone(B),GAM),E.L,o);
 }
 // Rec.709 Display -> Display (nur Look + Belichtung/WB als Gain im linearen Licht)
@@ -355,7 +394,7 @@ function analyzeFrames(frames,legal){
       if(legal){ r=(64+876*r)/1023; g=(64+876*g)/1023; b=(64+876*b)/1023; }
       r=clamp(r);g=clamp(g);b=clamp(b);
       const cy=.2126*r+.7152*g+.0722*b; H[Math.min(255,(cy*256)|0)]++; n++;
-      if(cy>.93) clipHi++; if(cy<.092) crush++;
+      if(cy>.93) clipHi++; if(cy<P.crush) crush++;
       gradeFull(r,g,b,E0,o);
       const mx=Math.max(o[0],o[1],o[2]), mn=Math.min(o[0],o[1],o[2]), v=mx, sat=mx>0?(mx-mn)/mx:0;
       const dy=.2126*o[0]+.7152*o[1]+.0722*o[2]; dispH[Math.min(255,(dy*256)|0)]++;
@@ -369,8 +408,8 @@ function analyzeFrames(frames,legal){
         warm+=o[0]-o[2];
         // Weißabgleich-Schätzung: mäßig gesättigte Mitteltöne (Grauwert-Annahme)
         if(sat<.3&&dy>.15&&dy<.8){
-          const lr=slog3(r),lg=slog3(g),lb=slog3(b);
-          const R=Math.max(1e-4,M[0]*lr+M[1]*lg+M[2]*lb),G=Math.max(1e-4,M[3]*lr+M[4]*lg+M[5]*lb),B=Math.max(1e-4,M[6]*lr+M[7]*lg+M[8]*lb);
+          const lr=P.dec(r),lg=P.dec(g),lb=P.dec(b),PM=P.M;
+          const R=Math.max(1e-4,PM[0]*lr+PM[1]*lg+PM[2]*lb),G=Math.max(1e-4,PM[3]*lr+PM[4]*lg+PM[5]*lb),B=Math.max(1e-4,PM[6]*lr+PM[7]*lg+PM[8]*lb);
           logRG+=Math.log2(R/G); logBG+=Math.log2(B/G); wbN++;
         }
       }
@@ -379,7 +418,7 @@ function analyzeFrames(frames,legal){
   const pct=(hist,p)=>{ let a=0,t=p*hist.reduce((x,y)=>x+y,0); for(let i=0;i<256;i++){a+=hist[i]; if(a>=t) return (i+.5)/256;} return 1; };
   const med=pct(H,.5), p2=pct(H,.02), p98=pct(H,.98);
   const dMed=pct(dispH,.5), dp2=pct(dispH,.02), dp98=pct(dispH,.98);
-  const medLin=Math.max(1e-4,slog3(med));
+  const medLin=Math.max(1e-4,P.dec(med));
   const evSug=clamp(Math.log2(.11/medLin)*.5,-1.2,1.2);
   const a=wbN>200?logRG/wbN:0, b=wbN>200?logBG/wbN:0;
   const tSug=clamp((b-a)/.6*.5,-.8,.8), tnSug=clamp((-a-b)/.3*.5*.6,-.8,.8);
@@ -475,11 +514,11 @@ function makeDemo(){
     if((px*px)/(70*70)+(py+60)*(py+60)/(85*85)<1){ R=.38;G=.20;B=.14; if(py>-20&&Math.hypot(px,py+60)>0) {} }
     if(py>20&&Math.abs(px)<110&&py<h*.45){ R=.06;G=.12;B=.2; }
     const lr=R,lg=G,lb=B;
-    const sr=MI[0]*lr+MI[1]*lg+MI[2]*lb, sg=MI[3]*lr+MI[4]*lg+MI[5]*lb, sb=MI[6]*lr+MI[7]*lg+MI[8]*lb;
+    const PI=P.MI, sr=PI[0]*lr+PI[1]*lg+PI[2]*lb, sg=PI[3]*lr+PI[4]*lg+PI[5]*lb, sb=PI[6]*lr+PI[7]*lg+PI[8]*lb;
     const i=(y*w+x)*4;
-    d[i]  =clamp((slog3inv(Math.max(0,sr))*1023-64)/876)*255;
-    d[i+1]=clamp((slog3inv(Math.max(0,sg))*1023-64)/876)*255;
-    d[i+2]=clamp((slog3inv(Math.max(0,sb))*1023-64)/876)*255; d[i+3]=255;
+    d[i]  =clamp((P.enc(Math.max(0,sr))*1023-64)/876)*255;
+    d[i+1]=clamp((P.enc(Math.max(0,sg))*1023-64)/876)*255;
+    d[i+2]=clamp((P.enc(Math.max(0,sb))*1023-64)/876)*255; d[i+3]=255;
   }
   c.getContext('2d').putImageData(id,0,0);
   return c;
@@ -533,7 +572,7 @@ async function loadFile2(file){
 }
 function hasPixels(){ const d=srcData.data; for(let i=0;i<d.length;i+=97){ if(d[i]>3||d[i+1]>3||d[i+2]>3) return true; } return false; }
 function cloneData(id){ return {data:new Uint8ClampedArray(id.data)}; }
-function resetSource(){ if(video){ try{ video.pause(); video.removeAttribute('src'); video.load(); video.remove(); }catch(e){} } curUrls.forEach(u=>URL.revokeObjectURL(u)); curUrls=[]; video=null; imgEl=null; isVideo=false; }
+function resetSource(){ demoActive=false; if(video){ try{ video.pause(); video.removeAttribute('src'); video.load(); video.remove(); }catch(e){} } curUrls.forEach(u=>URL.revokeObjectURL(u)); curUrls=[]; video=null; imgEl=null; isVideo=false; }
 function resetAll(){
   resetSource(); srcData=null; dstData=null; analysis=null; recs=null; thumbSrc=null; viewMode='after';
   [ctxO,ctxG].forEach(c=>c.clearRect(0,0,c.canvas.width,c.canvas.height)); cO.width=cG.width=1; cO.height=cG.height=1;
@@ -565,8 +604,9 @@ async function afterLoad(frames){
   $('anaProgress').textContent='';
   scrubInfo();
 }
+let lastFrames=null, demoActive=false;
 function runAnalysis(fr){
-  analysis=analyzeFrames(fr,legal());
+  lastFrames=fr; analysis=analyzeFrames(fr,legal());
   recs=recommend(analysis);
   Object.assign(state,{ev:analysis.ev,t:analysis.t,tn:analysis.tn,con:1,sat:1,k:1,auto:{ev:analysis.ev,t:analysis.t,tn:analysis.tn},look:recs.rows[0].id});
   syncSliders(); renderAnalysisUI(); buildLookUI(); requestRender();
@@ -579,8 +619,8 @@ function renderAnalysisUI(){
   const A=analysis, f=recs.f;
   const evTxt = Math.abs(A.evRaw)<.3 ? 'gut belichtet' : A.evRaw>0 ? ('≈ '+A.evRaw.toFixed(1)+' Blenden zu dunkel') : ('≈ '+(-A.evRaw).toFixed(1)+' Blenden zu hell');
   const kp=[
-   ['Belichtung (Median)',pc(A.med)+' IRE',evTxt+' (18 % Grau = 41 %)'],
-   ['Dynamik',pc(A.p2)+' – '+pc(A.p98),'2 %- bis 98 %-Perzentil im S-Log3-Signal'],
+   ['Belichtung (Median)',pc(A.med)+' IRE',evTxt+' (18 % Grau = '+Math.round(P.grey*100)+' %)'],
+   ['Dynamik',pc(A.p2)+' – '+pc(A.p98),'2 %- bis 98 %-Perzentil im '+P.short+'-Signal'],
    ['Schatten abgesoffen',(A.crush*100).toFixed(1)+' %',A.crush>.15?'viel unter Schwarzpegel':'unkritisch'],
    ['Highlights nah am Clipping',(A.clip*100).toFixed(1)+' %',A.clip>.02?'prüfen, Highlights geschützt?':'unkritisch'],
    ['Farbstich',A.t===0&&A.tn===0?'neutral':(A.t>0?'bläulich/kühl':'warm')+(Math.abs(A.tn)>.05?(A.tn>0?' · grünlich':' · magenta'):''),'Auto-Korrektur: Temp '+A.t.toFixed(2)+' / Tint '+A.tn.toFixed(2)],
@@ -602,7 +642,7 @@ function drawHist(after){
     x.fillStyle=col; for(let i=0;i<bins;i++){ const h=Math.sqrt(b[i]/mx)*(H-14); x.fillRect(i*W/bins+1,H-h,W/bins-2,h);} };
   draw(analysis.hist,'rgba(160,166,178,.55)');
   if(after) draw(after,'rgba(232,163,61,.55)');
-  x.strokeStyle='rgba(255,255,255,.5)'; x.setLineDash([4,4]); x.beginPath(); const gx=420/1023*W; x.moveTo(gx,0); x.lineTo(gx,H); x.stroke(); x.setLineDash([]);
+  x.strokeStyle='rgba(255,255,255,.5)'; x.setLineDash([4,4]); x.beginPath(); const gx=P.grey*W; x.moveTo(gx,0); x.lineTo(gx,H); x.stroke(); x.setLineDash([]);
   x.fillStyle='#bbb'; x.font='18px sans-serif'; x.fillText('18 %',gx+6,18);
 }
 
@@ -679,7 +719,7 @@ $('file').onchange=e=>{ const fl=[...e.target.files]; if(fl.length) loadFiles(fl
 ['dragleave','drop'].forEach(ev=>$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over');}));
 $('drop').addEventListener('drop',e=>{ const fl=[...e.dataTransfer.files]; if(fl.length) loadFiles(fl); });
 $('demoBtn').onclick=async()=>{
-  resetSource(); const c=makeDemo(); setSize(c.width,c.height); ctxO.drawImage(c,0,0); srcData.data.set(ctxO.getImageData(0,0,c.width,c.height).data);
+  resetSource(); demoActive=true; const c=makeDemo(); setSize(c.width,c.height); ctxO.drawImage(c,0,0); srcData.data.set(ctxO.getImageData(0,0,c.width,c.height).data);
   $('levels').value='video'; $('scrubRow').style.display='none'; $('srcInfo').textContent='Demo-Szene (synthetisch)';
   const x=document.createElement('canvas'); x.width=192; x.height=Math.round(192*c.height/c.width); const xc=x.getContext('2d'); xc.drawImage(c,0,0,x.width,x.height);
   showUI(); runAnalysis([xc.getImageData(0,0,x.width,x.height)]); scrubInfo();
@@ -688,7 +728,7 @@ $('demoBtn').onclick=async()=>{
 /* ---------- Export ---------- */
 function curMode(){ return document.querySelector('input[name=mode]:checked').value; }
 function curCube(){ const E=makeEnv(); const N=+$('lutSize').value, mode=curMode(); const L=LOOKS.find(l=>l.id===state.look);
-  const norm=$('lvlBake').value==='video'; const d=buildLUT(N,E,mode,norm); return {text:cubeText(N,d,L.name+(mode==='full'?' (SLog3 SGamut3.Cine to Rec709)':' (Rec709 look)')), name:'SLog3_'+L.id+(mode==='full'?'_full'+(norm?'_B':'_A'):'_look')+'_'+N+'.cube'}; }
+  const norm=$('lvlBake').value==='video'; const d=buildLUT(N,E,mode,norm); return {text:cubeText(N,d,CAM.name+' - '+L.name+(mode==='full'?' ('+P.label+' to Rec709)':' (Rec709 look)')), name:CAM.id+'_'+L.id+(mode==='full'?'_full'+(norm?'_B':'_A'):'_look')+'_'+N+'.cube'}; }
 $('dlBtn').onclick=async()=>{
   const {text,name}=curCube(); msg('Erzeuge LUT …'); await new Promise(r=>setTimeout(r,10));
   let dl=null; try{ dl=window.claude&&await window.claude.use('downloads'); }catch(e){}
@@ -700,8 +740,37 @@ $('dlBtn').onclick=async()=>{
 $('cpBtn').onclick=async()=>{ const {text}=curCube(); try{ await navigator.clipboard.writeText(text); msg('.cube in Zwischenablage – in Texteditor einfügen und als .cube speichern.'); }catch(e){ msg('Kopieren nicht erlaubt.'); } };
 $('cpFf').onclick=async()=>{ try{ await navigator.clipboard.writeText($('ffcmd').textContent); msg('Befehl kopiert.'); }catch(e){ msg('Kopieren nicht erlaubt.'); } };
 
+/* ---------- Kamera-Auswahl ---------- */
+function camNote(){
+  let t='Annahme: '+P.label+'. ';
+  if(CAM.p==='slog2') t='Diese Kamera zeichnet '+P.label+' auf (kein S-Log3). ';
+  if(CAM.both) t+='Die Kamera kann zusätzlich '+CAM.both+' aufnehmen – dieses Material würde hier falsch gerechnet. ';
+  if(CAM.p==='slog3cine') t+='S-Gamut3 (statt .Cine) wird nicht unterstützt.';
+  return t;
+}
+function updateCamUI(){
+  document.querySelectorAll('.camlbl').forEach(e=>e.textContent=CAM.name);
+  document.querySelectorAll('.plbl').forEach(e=>e.textContent=P.label);
+  $('greyPct').textContent=Math.round(P.grey*100); $('camNote').textContent=camNote();
+}
+function setCamera(id,keep){
+  CAM=CAMERAS.find(c=>c.id===id)||CAMERAS[0]; P=PROFILES[CAM.p]; $('camSel').value=CAM.id;
+  try{ localStorage.setItem('slogCam',CAM.id); }catch(e){}
+  updateCamUI();
+  if(!analysis) return;
+  if(demoActive){ $('demoBtn').click(); return; }
+  if(lastFrames) runAnalysis(lastFrames);
+}
+(function initCam(){
+  const sel=$('camSel'); let g=null, og=null;
+  CAMERAS.forEach(c=>{ if(c.g!==g){ g=c.g; og=document.createElement('optgroup'); og.label=g; sel.appendChild(og); } const o=document.createElement('option'); o.value=c.id; o.textContent=c.name; og.appendChild(o); });
+  sel.addEventListener('change',()=>setCamera(sel.value));
+  let saved=null; try{ saved=localStorage.getItem('slogCam'); }catch(e){}
+  CAM=CAMERAS.find(c=>c.id===saved)||CAMERAS[0]; P=PROFILES[CAM.p]; sel.value=CAM.id; updateCamUI();
+})();
+
 // Debug-Hooks für Tests
-window.__t={slog3,slog3inv,M,gradeFull,gradeLook,buildLUT,cubeText,state,analyzeFrames,LOOKS};
+window.__t={slog3,slog3inv,slog2,slog2inv,PROFILES,CAMERAS,setCamera:id=>setCamera(id),M,gradeFull,gradeLook,buildLUT,cubeText,state,analyzeFrames,LOOKS};
 </script>
 </body>
 </html>
